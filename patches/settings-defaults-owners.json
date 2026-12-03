@@ -1,5 +1,11 @@
 {
   "patches": {
+    "Accent color": [
+      "ACCENT_PICK",
+      "LYNX_TEXT_PICK",
+      "LIKE_PICK",
+      "SAVE_PICK"
+    ],
     "Activity status log": [
       "ACTIVITY_LOG"
     ],
@@ -281,6 +287,7 @@
       "DOWNLOAD_UNMETERED_ONLY",
       "DOWNLOAD_STICKER_FORMAT",
       "DM_STICKER_SAVE_BOX",
+      "SAVE_NEW_SAVED_STICKERS",
       "DOWNLOAD_VIDEO_PATH",
       "DOWNLOAD_PHOTO_PATH",
       "DOWNLOAD_STICKER_PATH",
@@ -692,6 +699,8 @@
       "LIVE_AUTO_TAP",
       "LIVE_AUTO_TAP_RATE",
       "LIVE_BUTTONS_IN_MENU",
+      "LIVE_WINDOW_SHARE",
+      "LIVE_WINDOW_SHARE_OPENS",
       "LIVE_BUTTON_SIZE",
       "LIVE_AUDIO_ONLY",
       "LIVE_NAME_ALERTS",
@@ -761,7 +770,9 @@
       "COMMENTS_FULL_HEIGHT"
     ],
     "Picture-in-picture": [
-      "PICTURE_IN_PICTURE"
+      "PICTURE_IN_PICTURE",
+      "PICTURE_IN_PICTURE_MENU",
+      "LIVE_WINDOW_LINE"
     ],
     "Play original audio": [
       "ORIGINAL_AUDIO"
@@ -877,6 +888,8 @@
       "SHOW_AUTHOR_REGION",
       "REGION_AS_FLAG",
       "REGION_FLAG_WITH_CODE",
+      "REGION_CODE_LETTERS",
+      "REGION_CODE_KEEP_TWO",
       "COUNTRY_DATE_UNDER_CAPTION",
       "COUNTRY_DATE_TEXT_SIZE",
       "COUNTRY_DATE_OPACITY",
@@ -886,6 +899,8 @@
     "Show commenter handle and region": [
       "REGION_AS_FLAG",
       "REGION_FLAG_WITH_CODE",
+      "REGION_CODE_LETTERS",
+      "REGION_CODE_KEEP_TWO",
       "SHOW_COMMENTER_HANDLE",
       "SHOW_COMMENTER_REGION",
       "COLOR_COMMENTER_NAMES"
@@ -1030,7 +1045,8 @@
       "UI_SCALE_PERCENT"
     ],
     "Account cleanup": [
-      "TAP_TO_REMOVE"
+      "TAP_TO_REMOVE",
+      "ACCOUNT_CLEANUP_RANGE"
     ]
   },
   "excluded": {
@@ -1046,6 +1062,7 @@
     "BOTTOM_NAVIGATION_OBSERVED_TABS": "Runtime state or legacy migration data; not a configurable feature default.",
     "COMMENT_TRANSLATE_BUTTON_TURNED_ON": "Runtime state or legacy migration data; not a configurable feature default.",
     "COMMENT_TRANSLATION_TURNED_OFF": "Runtime state or legacy migration data; not a configurable feature default.",
+    "ORIGINAL_AUDIO_TURNED_DUBBING_OFF": "Runtime state or legacy migration data; not a configurable feature default.",
     "COMMENTS_LEFT_EXPANDED": "Runtime state or legacy migration data; not a configurable feature default.",
     "DOWNLOAD_PATH": "Runtime state or legacy migration data; not a configurable feature default.",
     "DOWNLOAD_PATHS_MIGRATED": "Runtime state or legacy migration data; not a configurable feature default.",

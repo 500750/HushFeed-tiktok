@@ -21,6 +21,7 @@ import app.morphe.extension.tiktok.settings.Settings;
 import app.morphe.extension.tiktok.settings.SettingsStatus;
 import app.morphe.extension.tiktok.settings.preference.AppIconPreference;
 import app.morphe.extension.tiktok.settings.preference.ChoicePreference;
+import app.morphe.extension.tiktok.settings.preference.ColorPickPreference;
 import app.morphe.extension.tiktok.settings.preference.CustomBadgePreference;
 import app.morphe.extension.tiktok.settings.preference.FollowListExportPreference;
 import app.morphe.extension.tiktok.settings.preference.ImportedFontPreference;
@@ -32,6 +33,9 @@ import app.morphe.extension.tiktok.settings.preference.SectionHeadingPreference;
 import app.morphe.extension.tiktok.settings.preference.SettingsRowChecklistPreference;
 import app.morphe.extension.tiktok.settings.preference.SwitchListPreference;
 import app.morphe.extension.tiktok.settings.preference.TogglePreference;
+import app.morphe.extension.tiktok.theme.AccentColors;
+import app.morphe.extension.tiktok.theme.AccentPick;
+import app.morphe.extension.tiktok.theme.ReactionPick;
 
 /**
  * The app around the feed: its layout, search, the profile, posting and the system it runs on. The
@@ -55,9 +59,35 @@ public class ExtensionPreferenceCategory extends ConditionalPreferenceCategory {
      * into the page, so the only way to that switch was the settings search. One list, here,
      * next to the rows it is a list of.
      */
+    /** The color rows' choices (#591), As patched first and then the presets in AccentColors' order. */
+    static final String[] COLOR_LABELS = {"As patched", "TikTok red", "Blue", "Green", "Purple", "Orange", "Teal"};
+
+    /** What the setting saves for each of {@link #COLOR_LABELS}. */
+    static String[] colorValues() {
+        List<String> values = new ArrayList<>();
+        values.add(AccentColors.AS_PATCHED);
+        values.addAll(AccentColors.PRESETS.keySet());
+        return values.toArray(new String[0]);
+    }
+
+    /** Save color's choices: the color rows' with TikTok's own yellow second. */
+    static final String[] SAVE_LABELS = {"As patched", "TikTok yellow", "TikTok red", "Blue", "Green", "Purple", "Orange", "Teal"};
+
+    /** What Save color saves for each of {@link #SAVE_LABELS}. */
+    static String[] saveValues() {
+        List<String> values = new ArrayList<>();
+        values.add(AccentColors.AS_PATCHED);
+        values.add(ReactionPick.YELLOW);
+        values.addAll(AccentColors.PRESETS.keySet());
+        return values.toArray(new String[0]);
+    }
+
     public static boolean isAvailable() {
         return SettingsStatus.foldableSplitViewEnabled
                 || SettingsStatus.amoledDarkModeEnabled
+                || SettingsStatus.accentPickEnabled
+                || SettingsStatus.lynxTextPickEnabled
+                || SettingsStatus.reactionPickEnabled
                 || SettingsStatus.liteDarkModeEnabled
                 || SettingsStatus.systemFontEnabled
                 || SettingsStatus.smallerTextSizesEnabled
@@ -163,13 +193,21 @@ public class ExtensionPreferenceCategory extends ConditionalPreferenceCategory {
                         .withNote("Where the comments sit while they're beside the video."));
             }
             if (SettingsStatus.splitPanelWidthEnabled) {
+                // 1 left an 18 px panel and 80 a video too narrow for TikTok's top tabs, so the
+                // row saves a share past 0 only inside the range its summary gives.
                 addPreference(new app.morphe.extension.tiktok.settings.preference.NumberInputPreference(context,
-                        "Comment panel width", "How much of the window's width the comments take while they're "
-                                + "beside the video. 0 keeps TikTok's width. Restart TikTok to apply this.",
-                        Settings.FOLDABLE_SPLIT_VIEW_PANEL_WIDTH, "%1$s%%").zeroMeans("TikTok's width"));
+                        "Comment panel width", L10n.f(context, "How much of the window's width the comments take "
+                                + "while they're beside the video. Use 0 for TikTok's width, or %1$d to %2$d percent. "
+                                + "Restart TikTok to apply this.",
+                                FoldableSplitView.LEAST_PANEL_PERCENT, FoldableSplitView.MOST_PANEL_PERCENT),
+                        Settings.FOLDABLE_SPLIT_VIEW_PANEL_WIDTH, "%1$s%%") {
+                    @Override protected int clamp(int value) { return FoldableSplitView.panelShare(value); }
+                }.zeroMeans("TikTok's width"));
             }
         }
-        if (SettingsStatus.amoledDarkModeEnabled || SettingsStatus.liteDarkModeEnabled
+        if (SettingsStatus.amoledDarkModeEnabled || SettingsStatus.accentPickEnabled
+                || SettingsStatus.lynxTextPickEnabled || SettingsStatus.reactionPickEnabled
+                || SettingsStatus.liteDarkModeEnabled
                 || SettingsStatus.systemFontEnabled
                 || SettingsStatus.smallerTextSizesEnabled || SettingsStatus.uiScaleEnabled
                 || SettingsStatus.turnOffHapticsEnabled || SettingsStatus.screenTransitionsEnabled
@@ -195,6 +233,33 @@ public class ExtensionPreferenceCategory extends ConditionalPreferenceCategory {
                             + "doesn't change. Restart TikTok to see the change.",
                     Settings.AMOLED_DARK_MODE
             ));
+        }
+        if (SettingsStatus.accentPickEnabled) {
+            // #591: the accent, switched without patching again. Custom lands on the nearest
+            // color the build carries, and the editor says which.
+            addPreference(new ColorPickPreference(context, "Accent color",
+                    "The color of TikTok's buttons and red text, the follow plus and the unread "
+                            + "dots. As patched keeps the one picked while patching.",
+                    Settings.ACCENT_PICK, COLOR_LABELS, colorValues(), AccentPick::landsOn));
+        }
+        if (SettingsStatus.lynxTextPickEnabled) {
+            // #591: the red words on Lynx pages, which take a typed color exactly.
+            addPreference(new ColorPickPreference(context, "Lynx text color",
+                    "The red words on TikTok's Lynx pages, like the suggested searches. As patched "
+                            + "keeps the color picked while patching.",
+                    Settings.LYNX_TEXT_PICK, COLOR_LABELS, colorValues(), null));
+        }
+        if (SettingsStatus.reactionPickEnabled) {
+            // #591: the liked heart and the saved bookmark, recolored as TikTok loads them, so a
+            // typed color shows exactly.
+            addPreference(new ColorPickPreference(context, "Like color",
+                    "The heart on a video you liked and its animation. As patched keeps the color "
+                            + "picked while patching.",
+                    Settings.LIKE_PICK, COLOR_LABELS, colorValues(), null));
+            addPreference(new ColorPickPreference(context, "Save color",
+                    "The bookmark on a video you saved to Favorites and its animation. As patched "
+                            + "keeps the color picked while patching.",
+                    Settings.SAVE_PICK, SAVE_LABELS, saveValues(), null));
         }
         if (SettingsStatus.smallerTextSizesEnabled) {
             // #476: the stops are on TikTok's own page, so this row only says where they are.

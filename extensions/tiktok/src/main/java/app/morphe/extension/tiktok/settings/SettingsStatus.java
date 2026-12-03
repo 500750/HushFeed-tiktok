@@ -6,6 +6,9 @@
 
 package app.morphe.extension.tiktok.settings;
 
+import app.morphe.extension.shared.diagnostics.HookStatus;
+import app.morphe.extension.tiktok.download.SavedStickerSaves;
+
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
@@ -107,6 +110,9 @@ public class SettingsStatus {
     public static boolean uiScaleEnabled = false;
     public static boolean turnOffHapticsEnabled = false;
     public static boolean amoledDarkModeEnabled = false;
+    public static boolean accentPickEnabled = false;
+    public static boolean lynxTextPickEnabled = false;
+    public static boolean reactionPickEnabled = false;
     public static boolean liteDarkModeEnabled = false;
     public static boolean screenTransitionsEnabled = false;
     public static boolean appIconPickerEnabled = false;
@@ -347,6 +353,14 @@ public class SettingsStatus {
         downloadEnabled = true;
     }
 
+    /** Downloads put in the saved stickers read and the hook on a sticker added to Saved (#597). */
+    public static boolean savedStickerSavesEnabled = false;
+
+    public static void enableSavedStickerSaves() {
+        savedStickerSavesEnabled = true;
+        HookStatus.bound(SavedStickerSaves.HOOK_FAMILY, "add to Saved hooked");
+    }
+
     /** Downloads found the Share to sheet TikTok opens after its own saves and hooked it. */
     public static boolean postDownloadShareSheetEnabled = false;
 
@@ -584,6 +598,18 @@ public class SettingsStatus {
         amoledDarkModeEnabled = true;
     }
 
+    public static void enableAccentPick() {
+        accentPickEnabled = true;
+    }
+
+    public static void enableLynxTextPick() {
+        lynxTextPickEnabled = true;
+    }
+
+    public static void enableReactionPick() {
+        reactionPickEnabled = true;
+    }
+
     public static void enableLiteDarkMode() {
         liteDarkModeEnabled = true;
     }
@@ -605,6 +631,26 @@ public class SettingsStatus {
 
     public static void enablePublishDateGrids() {
         publishDateGridsEnabled = true;
+    }
+
+    /**
+     * Always show publish date hooked TikTok Lite's own profile grid cell (#588): its dates,
+     * lengths and hidden counts, without TikTok's corners, gaps and sorting.
+     */
+    public static boolean liteGridDatesEnabled = false;
+
+    public static void enableLiteGridDates() {
+        liteGridDatesEnabled = true;
+    }
+
+    /**
+     * Downloads hooked TikTok Lite's readers of a video's download permissions (#588). Lite saves
+     * with its own downloader, so of the Downloads page only Remove watermark reaches it.
+     */
+    public static boolean liteDownloadsEnabled = false;
+
+    public static void enableLiteDownloads() {
+        liteDownloadsEnabled = true;
     }
 
     /**
