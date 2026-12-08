@@ -851,6 +851,13 @@ public class SettingsStatus {
         hideCommentEggsEnabled = true;
     }
 
+    /** Hide TikTok's sticker sets found the sticker panel's curated sets section and hooked it. */
+    public static boolean hideTikTokStickerSetsEnabled = false;
+
+    public static void enableHideTikTokStickerSets() {
+        hideTikTokStickerSetsEnabled = true;
+    }
+
     public static void enableCommentSortControls() {
         commentSortControlsEnabled = true;
     }
@@ -1072,6 +1079,13 @@ public class SettingsStatus {
 
     public static void enableGroupChatBanner() {
         groupChatBannerEnabled = true;
+    }
+
+    /** Hide inbox items found the email sign-up banner's resume on this build and hooked it. */
+    public static boolean inboxEmailBannerEnabled = false;
+
+    public static void enableInboxEmailBanner() {
+        inboxEmailBannerEnabled = true;
     }
 
     /** Hide inbox items found the stories tray's On this day cell on this build and hooked its bind. */

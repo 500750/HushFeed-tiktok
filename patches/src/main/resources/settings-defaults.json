@@ -460,6 +460,9 @@
     "Hide CAPTCHA popups": [
       "hide_browsing_captcha_popups"
     ],
+    "Hide TikTok's sticker sets": [
+      "hide_tiktok_sticker_sets"
+    ],
     "Hide already seen videos": [
       "hide_seen_videos",
       "seen_video_retention_days",
@@ -517,6 +520,7 @@
       "inbox_loaded_search",
       "hide_inbox_activity_status",
       "hide_inbox_group_chat_banner",
+      "hide_inbox_email_banner",
       "hide_chat_call_buttons",
       "hide_chat_sticker_banner",
       "turn_off_chat_double_tap",
@@ -648,7 +652,10 @@
       "auto_streak_minute",
       "auto_streak_random",
       "auto_streak_latest_minute",
+      "auto_streak_random_each",
       "auto_streak_message",
+      "auto_streak_mix",
+      "auto_streak_built_in",
       "auto_streak_spark"
     ],
     "Keep playing in the background": [
@@ -1303,6 +1310,12 @@
       "type": "boolean",
       "default": false
     },
+    "auto_streak_built_in": {
+      "field": "AUTO_STREAK_BUILT_IN",
+      "key": "auto_streak_built_in",
+      "type": "boolean",
+      "default": false
+    },
     "auto_streak_latest_minute": {
       "field": "AUTO_STREAK_LATEST_MINUTE",
       "key": "auto_streak_latest_minute",
@@ -1325,9 +1338,21 @@
       "minimum": 0,
       "maximum": 1439
     },
+    "auto_streak_mix": {
+      "field": "AUTO_STREAK_MIX",
+      "key": "auto_streak_mix",
+      "type": "boolean",
+      "default": false
+    },
     "auto_streak_random": {
       "field": "AUTO_STREAK_RANDOM",
       "key": "auto_streak_random",
+      "type": "boolean",
+      "default": false
+    },
+    "auto_streak_random_each": {
+      "field": "AUTO_STREAK_RANDOM_EACH",
+      "key": "auto_streak_random_each",
       "type": "boolean",
       "default": false
     },
@@ -3095,6 +3120,12 @@
       "type": "string",
       "default": ""
     },
+    "hide_inbox_email_banner": {
+      "field": "HIDE_INBOX_EMAIL_BANNER",
+      "key": "hide_inbox_email_banner",
+      "type": "boolean",
+      "default": false
+    },
     "hide_inbox_group_chat_banner": {
       "field": "HIDE_INBOX_GROUP_CHAT_BANNER",
       "key": "hide_inbox_group_chat_banner",
@@ -3668,6 +3699,12 @@
     "hide_tako_ai": {
       "field": "HIDE_TAKO_AI",
       "key": "hide_tako_ai",
+      "type": "boolean",
+      "default": false
+    },
+    "hide_tiktok_sticker_sets": {
+      "field": "HIDE_TIKTOK_STICKER_SETS",
+      "key": "hide_tiktok_sticker_sets",
       "type": "boolean",
       "default": false
     },
