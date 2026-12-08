@@ -7,12 +7,23 @@ Every Hushfeed release, newest first.
 ### Features
 
 * `Show the LIVE itself, not its highlight` has a LIVE in the feed play what's on the stream right now. Some LIVEs play a highlight TikTok picked from earlier in the stream instead, with a label over it, until you open them. The switch starts off and sits under `Hide the summary on LIVE previews` in Hushfeed settings > Playback, with `LIVE controls` patched. Pausing Hushfeed brings the highlights back (#625).
+* New `Hushfeed menu in a LIVE's share panel` switch on the Playback page, under `LIVE buttons in the long-press menu`. It adds a Hushfeed menu row to the panel a full-screen LIVE's share button opens. The row shows the small window's menu (stream quality, Record, Copy username and Share) right over the room, so you don't have to shrink the LIVE first. It starts off and needs `LIVE controls` patched (#554).
+* Three new switches for comments and sharing (#622). `Hide the heart on comments` takes the heart and its number off each comment and reply, and `Hide the comment bar` takes the Add comment bar off the bottom of the comments. `Keep Repost` keeps Repost in the Share via row when `Hide sharing apps` is on, so only the apps go.
+* `Search in Add to collection` puts a search field at the top of the Add to collection sheet. Type a word and the sheet shows the collections with that word in their name. It starts off and sits under Hushfeed settings > App, next to `Dark Favorites popup` (#623).
+* `Send a spark instead` has `Keep a streak going` send TikTok's own spark, the one the streak button in a chat sends, in place of your message. It starts off and sits under the streak settings in Hushfeed settings > Inbox (#626).
 
 ### Changes
 
 * Searching the Hushfeed settings for "TikTok can see" now lists every switch with the red `TikTok can see this.` line under it, so you can find them all in one place. It works with the translated line too (#635).
 * TikTok Lite gets `Double tap` in Hushfeed settings > Feed screen. Set it to Do nothing and a stray double tap won't like the video anymore (#631).
 * TikTok Lite keeps Clear display on as you swipe to the next video, like TikTok does with `Keep Clear display across videos`. Turn that switch off in Hushfeed settings > Feed screen if you'd rather each video start with its buttons showing (#630).
+* TikTok Lite can hide the Following and Friends tabs above the feed, and Explore, Create and the other bottom tabs, with `Filter feed tabs` and `Filter bottom tabs` in Hushfeed settings > Feed tabs. For You, Home and Me always stay, since Me is how you get to Hushfeed settings in Lite (#629).
+* TikTok Lite's feed can drop the buttons on the right (profile, like, comments, favorites, share and the sound disc) and their counts, plus the video's description and the suggested search under it. They're the same switches TikTok uses in Hushfeed settings > Feed screen: `Hide buttons in the right column`, `Hide the caption` and `Hide the search bar below videos` (#628).
+* `Hide the search bar on opened videos` is its own switch in Hushfeed settings > Feed screen now. It takes the search bar off the top of videos you open from a profile, search or your watch history. Before, it only showed up under `Hide the search button on the feed` and needed that one on as well (#456).
+* `Hide read receipts` covers greeting cards now. Opening a card someone sent you in a chat told them you'd opened it even with the switch on, because TikTok reports that with a request of its own. The card still opens as usual on your side (#644).
+* `UI scale` and `Enable voice comments` no longer go through every class of TikTok while patching. They read only the classes that can hold what they change. Measured on a PC patching 48.1.3, `UI scale` dropped from 3 to 9 seconds to about a tenth of a second, and `Enable voice comments` from 1.3 to 2.5 seconds to under 0.2. `Comment tools` finds TikTok's AB settings the same way now and takes about half a second instead of a full one. The run as a whole is only a few seconds shorter, since loading TikTok's half a million classes and writing the APK take most of it (#608).
+* `Block popups` leaves the prompts for TikTok's ad-free plan alone, like the choice between ads and paying that accounts in the UK get. They don't join the checklist and can't be ticked off, since that choice is yours to make.
+* The Licenses page under About now names [hxreborn's](https://github.com/hxreborn/hxreborn-tiktok-patches) and [kveld9's](https://codeberg.org/kveld9/kveld-morphe-patches) patch projects, which a few Hushfeed patches were adapted from. The NOTICE file lists them too.
 
 ### Bug Fixes
 
@@ -23,11 +34,21 @@ Every Hushfeed release, newest first.
 * `Share any comment` brings back the share button under comments on accounts where TikTok leaves it out, along with the send to chat row of a comment's long-press menu. Before, the switch only lifted the block on single comments, so those accounts had nothing to share with (#632).
 * With `Floating bottom bar` on, your own profile no longer gets a band across the bar. The profile already runs on under the bar by itself, and the strip meant for pages that stop at the bar was painted over its grid anyway (#582).
 * Turning `Pages under the bar` off in the settings and going back to TikTok puts the pages back right away. Before, a page stayed under the bar until something on screen moved (#582).
-* With `Bottom bar height` on Short or Shorter and `Hide the bottom tab names` on, each tab icon now sits in the middle of the bar. It stayed at the top, so the room the names had left an empty gap along the bar's bottom (#614).
+* With `Hide the bottom tab names` on, each tab icon now sits in the middle of the bar at every `Bottom bar height`, TikTok's own included. It stayed at the top, so the room the names had left an empty gap along the bar's bottom. The `Floating bottom bar` pill lines up with the icons where they're drawn now, so they sit in its middle too (#614, #643).
+* A LIVE's small window keeps its Previous button at every size. Resizing the window could move Previous into the Hushfeed menu or drop it (#413).
+* While Hushfeed records a LIVE in the small window, the window's menu button stays where it is. Stop is the menu's first row, the button's dots turn red, and a phone that allows four buttons in the window shows Stop beside the menu too. Before, the button turned into Stop and the menu was out of reach until the recording ended (#413).
+* After an arrow in a LIVE's small window, the next room's video is fitted again when its picture shows up, so a video that arrived late no longer sits cut off in a corner. If the next room's picture never shows, the black cover over the last room comes down after 6 seconds instead of staying. The window is backed in black only while an arrow moves it, so its edges stay see-through when you resize it (#413).
+* With an earlier recording still waiting to be saved, its Retry or delete list could open inside a LIVE's small window, too small to use, and Record kept refusing to start. The list now waits until TikTok is full screen again (#413).
+* `Open TikTok on` Following works again when TikTok had been closed in the background. Android hands a restarted TikTok the tab it was on before, and Hushfeed went along with that, so a phone that's short on memory mostly opened on For You (#622).
 
 ### Build
 
+* Kveld's patches moved from GitHub to Codeberg, so the README credit and the notes at the top of the files adapted from them link its new home. Coming from Kveld in the README now describes Kveld's TikTok patches as they are today.
 * The release walk opens each settings page from the settings home, scrolls it to its end and comes back, the way the new settings look works. It also finds TikTok 48.1.3's search button, which has no label, and gets past TikTok's precise location prompt at launch through Open settings, so nothing on the account gets turned on.
+* The build runs on Gradle 9.9.3, which fixes the four Gradle security advisories published on November 19. The wrapper jar and the distribution checksum match what services.gradle.org publishes.
+* Bouncy Castle moves to 1.87 and androidx.annotation to 1.11.0, the newest release of each. Both are only used to build, sign and test the bundle, so nothing that goes into TikTok changes.
+* The bundle is built with Morphe's patches plugin 2.2.0, which brings the Android Gradle plugin 9.5.3 and Kotlin 2.4.21. The build no longer has to hold Kotlin back, and Netty drops out of the build entirely, so its pin went too. The plugin also adds a list of the bundle's patch classes to it, and two builds of the same commit still come out byte for byte the same.
+* The shared extension library and the TikTok stubs now compile against the Android 17 SDK (API 37), the same one the plugin uses for the extension itself. They were still on API 35 and 34 from the project template.
 
 ## 0.87.0 (2026-12-05)
 
