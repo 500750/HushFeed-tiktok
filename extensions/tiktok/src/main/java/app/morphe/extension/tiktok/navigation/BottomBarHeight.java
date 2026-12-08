@@ -385,7 +385,7 @@ public final class BottomBarHeight {
     /** A distance up from the screen's bottom edge, in dp, that clears the bar. */
     @SuppressWarnings("unused")
     public static float aboveBar(float dp) {
-    return dp + heightDp() - TIKTOK_DP + 20f;
+    return dp + heightDp() - TIKTOK_DP;
     }
     /** The room TikTok's screens leave at the bottom for the bar, in dp. */
     @SuppressWarnings("unused")
@@ -406,6 +406,6 @@ public final class BottomBarHeight {
     }
 
     private static int roomFor(int dp) {
-    return Math.max(0, dp + heightDp() - TIKTOK_DP) + 20;
+    return Math.max(0, dp + heightDp() - TIKTOK_DP);
    }
 }
