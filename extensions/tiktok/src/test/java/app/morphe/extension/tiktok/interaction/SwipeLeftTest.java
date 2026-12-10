@@ -333,18 +333,18 @@ public class SwipeLeftTest {
         feed.getLocationInWindow(origin);
         int x = origin[0];
         int y = origin[1];
-        GestureActions.ANCHOR_IDS.putForTests(context.getPackageName(), "48.1.3:iea", 0x7f0a2c7c);
+        GestureActions.ANCHOR_IDS.putForTests(context.getPackageName(), "48.2.1:jqr", 0x7f0a2c7c);
         assertArrayEquals(new int[]{x + 950, y + 1460, x + 1080, y + 1590},
                 GestureActions.anchorOf(comments, 1080, 2340));
         GestureActions.ANCHOR_IDS.clear();
-        GestureActions.ANCHOR_IDS.putForTests(context.getPackageName(), "48.1.3:iea", 0);
-        GestureActions.ANCHOR_IDS.putForTests(context.getPackageName(), "48.1.3:ife", 0x7f0a2c7c);
+        GestureActions.ANCHOR_IDS.putForTests(context.getPackageName(), "48.2.1:jqr", 0);
+        GestureActions.ANCHOR_IDS.putForTests(context.getPackageName(), "48.2.1:jrv", 0x7f0a2c7c);
         assertArrayEquals("the Favorites button when its popup anchor is missing",
                 new int[]{x + 950, y + 1460, x + 1080, y + 1590},
                 GestureActions.anchorOf(comments, 1080, 2340));
         GestureActions.ANCHOR_IDS.clear();
-        GestureActions.ANCHOR_IDS.putForTests(context.getPackageName(), "48.1.3:iea", 0);
-        GestureActions.ANCHOR_IDS.putForTests(context.getPackageName(), "48.1.3:ife", 0);
+        GestureActions.ANCHOR_IDS.putForTests(context.getPackageName(), "48.2.1:jqr", 0);
+        GestureActions.ANCHOR_IDS.putForTests(context.getPackageName(), "48.2.1:jrv", 0);
         assertArrayEquals("the comment button", new int[]{x + 950, y + 1300, x + 1080, y + 1430},
                 GestureActions.anchorOf(comments, 1080, 2340));
         assertArrayEquals("the right edge halfway down", new int[]{945, 1103, 1080, 1237},
@@ -394,7 +394,7 @@ public class SwipeLeftTest {
         feed.getLocationInWindow(origin);
         int x = origin[0];
         int y = origin[1];
-        GestureActions.ANCHOR_IDS.putForTests(context.getPackageName(), "48.1.3:iea", 0x7f0a2c7c);
+        GestureActions.ANCHOR_IDS.putForTests(context.getPackageName(), "48.2.1:jqr", 0x7f0a2c7c);
         int[] shown = {x + 950, y + 1460, x + 1080, y + 1590};
         assertArrayEquals("with the rail showing", shown, GestureActions.anchorOf(comments, 1080, 2340));
 
@@ -602,6 +602,64 @@ public class SwipeLeftTest {
         assertEquals("a carousel that reached its last photo during the drag", 2, collected);
         swipe(900, 1000, 600, 1005, 200, 1010);
         assertEquals("from a carousel already on its last photo", 3, collected);
+    }
+
+    /**
+     * #445's later report: scrolling the Following stories tray back to its start opened the
+     * collections popup. A drag that starts on the tray stays the tray's whichever way it goes:
+     * back toward its start and on past it, out one way and back the other past where it began,
+     * or in a right-to-left layout, where heading for the tray's end is heading for the profile.
+     */
+    @Test public void aDragBackToTheTraysStartOpensNothing() {
+        Settings.SWIPE_LEFT_ACTION.save("collection");
+        RecyclerView tray = followingTray(pager);
+        tray.more = true;
+        tray.back = true;
+        long start = SystemClock.uptimeMillis();
+        handle(MotionEvent.ACTION_DOWN, start, 200, 300, false).recycle();
+        handle(MotionEvent.ACTION_MOVE, start, 500, 302, false).recycle();
+        tray.back = false;
+        handle(MotionEvent.ACTION_MOVE, start, 900, 305, false).recycle();
+        handle(MotionEvent.ACTION_UP, start, 1000, 305, true).recycle();
+        assertEquals("back to the start and on past it", 0, collected);
+
+        swipe(200, 300, 900, 305);
+        assertEquals("from a tray already at its start", 0, collected);
+        tray.back = true;
+        swipe(500, 300, 900, 302, 100, 305);
+        assertEquals("back toward the start, then out past where it began", 0, collected);
+        swipe(500, 300, 300, 302, 1000, 305);
+        assertEquals("out toward the end, then back past where it began", 0, collected);
+
+        Configuration rtl = new Configuration(RuntimeEnvironment.getApplication().getResources().getConfiguration());
+        rtl.setLayoutDirection(new Locale("ar"));
+        pager = new Pager(RuntimeEnvironment.getApplication().createConfigurationContext(rtl));
+        RecyclerView rtlTray = followingTray(pager);
+        rtlTray.more = false;
+        swipe(200, 300, 600, 302, 1000, 305);
+        assertEquals("right to left: on past the tray's end, toward the profile", 0, collected);
+        rtlTray.back = false;
+        swipe(900, 300, 500, 302, 100, 305);
+        assertEquals("right to left: back past the tray's start", 0, collected);
+        swipe(200, 1800, 600, 1805, 1000, 1810);
+        assertEquals("right to left: the video below the tray still opens it", 1, collected);
+    }
+
+    /** The Following tab inside {@code host}: the feed and the stories tray over its top, at y 200 to 400. */
+    private static RecyclerView followingTray(Pager host) {
+        Context context = host.getContext();
+        Tabs tabs = new Tabs(context);
+        FrameLayout following = new FrameLayout(context);
+        com.ss.android.ugc.aweme.common.widget.VerticalViewPager feed =
+                new com.ss.android.ugc.aweme.common.widget.VerticalViewPager(context);
+        RecyclerView tray = new RecyclerView(context);
+        following.addView(feed);
+        following.addView(tray);
+        tabs.addView(following);
+        host.addView(tabs);
+        for (View view : new View[]{host, tabs, following, feed}) view.layout(0, 0, 1080, 2340);
+        tray.layout(0, 200, 1080, 400);
+        return tray;
     }
 
     @Test public void eachNewSwipeCountsAgain() {

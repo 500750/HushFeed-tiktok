@@ -27,6 +27,7 @@ import app.morphe.extension.tiktok.blockauthor.Reflect;
 import app.morphe.extension.tiktok.blockauthor.VideoAuthor;
 import app.morphe.extension.shared.diagnostics.HookStatus;
 import app.morphe.extension.tiktok.SignedInUser;
+import app.morphe.extension.tiktok.interaction.AskBefore;
 import app.morphe.extension.tiktok.settings.Settings;
 import app.morphe.extension.tiktok.settings.preference.AnimatedText;
 import app.morphe.extension.tiktok.settings.preference.SettingsUi;
@@ -244,23 +245,23 @@ public final class CommentTools {
     }
 
     private static final String POLL_HOOK_FAMILY = "comment polls";
-    private static final String[] DISLIKE_BUTTON_IDS = {"48.1.3:k79"};
+    private static final String[] DISLIKE_BUTTON_IDS = {"48.2.1:lij"};
 
     /** One log line for a cell with no thumbs down, not a verdict on the build. */
     private static boolean warnedNoDislikeControl;
-    private static final String[] DISLIKE_ICON_IDS = {"48.1.3:mp1"};
+    private static final String[] DISLIKE_ICON_IDS = {"48.2.1:o14"};
     private static final String[] LIKE_COUNT_IDS = {"tv_like_count"};
     /**
      * The box holding the heart and the count beside it (#622). The thumbs down sits in a box of its
      * own beside it, so it stays.
      */
-    private static final String[] LIKE_BUTTON_IDS = {"48.1.3:nf5"};
+    private static final String[] LIKE_BUTTON_IDS = {"48.2.1:or0"};
     /**
      * The frame holding the commenter's picture, in comments and replies alike (#352). The name
      * is placed after it, and the text and the row under it line up with the name, so with the
      * frame gone they all move over to the row's own padding.
      */
-    private static final String[] AVATAR_IDS = {"48.1.3:irh"};
+    private static final String[] AVATAR_IDS = {"48.2.1:k45"};
     /**
      * Faded enough to read as blocked, still readable. At 0.35 the comment text dropped to about
      * 3:1 on the sheet, which is below the floor for text of that size.
@@ -1052,15 +1053,23 @@ public final class CommentTools {
         // One request per commenter at a time: a second tap on the same row sent a second block
         // or unblock. Another commenter's request doesn't wait on this one.
         String flight = flightKey(author);
-        if (!IN_FLIGHT.add(flight)) {
+        if (author.uid != null && BLOCKED_UIDS.contains(blockKey(author.uid))) {
+            if (!IN_FLIGHT.add(flight)) {
+                return;
+            }
+            cell.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+            unblock(cell, author, flight);
+            return;
+        }
+        if (IN_FLIGHT.contains(flight)) {
             return;
         }
         cell.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
-        if (author.uid != null && BLOCKED_UIDS.contains(blockKey(author.uid))) {
-            unblock(cell, author, flight);
-        } else {
-            block(cell, user, author, flight);
-        }
+        // Ask before (#639) asks first; a Cancel sends nothing. A request for this commenter
+        // that started while the sheet was up is the one that goes.
+        AskBefore.askFirst("Block this creator?", () -> {
+            if (IN_FLIGHT.add(flight)) block(cell, user, author, flight);
+        });
     }
 
     /** The commenter as the account signed in now sees them, for the in-flight set. */

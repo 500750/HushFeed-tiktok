@@ -52,10 +52,10 @@ public class SeeThroughBottomBarTest {
         context = RuntimeEnvironment.getApplication();
         Utils.setContext(context);
         VideoOverlayHider.resolveForTests("view_rootview", CELL_ID);
-        VideoOverlayHider.resolveForTests("48.1.3:e2r", SPACER_ID);
-        VideoOverlayHider.resolveForTests("48.1.3:osk", BAR_ID);
-        VideoOverlayHider.resolveForTests("48.1.3:c0r", ANCHOR_ID);
-        VideoOverlayHider.resolveForTests("48.1.3:o8d", LIVE_CAPTION_ID);
+        VideoOverlayHider.resolveForTests("48.2.1:fet", SPACER_ID);
+        VideoOverlayHider.resolveForTests("48.2.1:q49", BAR_ID);
+        VideoOverlayHider.resolveForTests("48.2.1:dcc", ANCHOR_ID);
+        VideoOverlayHider.resolveForTests("48.2.1:pj4", LIVE_CAPTION_ID);
         SeeThroughBottomBar.reset();
     }
 
@@ -583,7 +583,7 @@ public class SeeThroughBottomBarTest {
 
     /**
      * TikTok's tablet bar on Inbox, Profile and its other pages keeps the bar the window's width
-     * and pads its sides, so the tabs sit in a centered group (48.1.3, #567). The pill goes over
+     * and pads its sides, so the tabs sit in a centered group (48.2.1, #567). The pill goes over
      * that group and the tabs spread over it without going into the padding, where the bar clips
      * them (Home and Profile vanished), and the lens sits on the selected tab. TikTok taking the
      * padding off with the bar the same size gives the background no new bounds, and the pill
@@ -660,7 +660,7 @@ public class SeeThroughBottomBarTest {
 
     /**
      * TikTok's tablet bar moves across the window between its styles: a centered floating box on
-     * Home, the window's width with padded sides on Profile (48.1.3, #567). The lens kept its place
+     * Home, the window's width with padded sides on Profile (48.2.1, #567). The lens kept its place
      * in the bar's pixels, so picking Profile slid it in from as far off as the bar moved. It slides
      * from where it was on screen, the pill stays put, and a new lens on the moved bar does the same.
      */
@@ -723,6 +723,78 @@ public class SeeThroughBottomBarTest {
                     profileOnScreen, window[0] + next.lensBounds().left, 0.5f);
             frames(next, canvas, SeeThroughBottomBar.LENS_SLIDE_MS);
             assertLensAt("the new lens didn't settle on Home", lensAt(bar, 0), next.lensBounds());
+        } finally {
+            animatorScale(1f);
+        }
+    }
+
+    /**
+     * The reporter's recordings (#567): a Tab S9 Ultra in landscape, 2960 px (at 2.0 here), with
+     * TikTok's tabs in a group about a third of the width in the middle, a 1040 px box on Home and
+     * the window's width with 960 px padded off each side on Profile. The recordings, from before
+     * the pill went inside the padding, show it spread over the whole width with Home and Profile
+     * cut off and the lens wandering out into the empty sides. The pill sits on the same 956 px of
+     * screen on both pages, a phone's 21dp in from the group's ends.
+     */
+    @Test
+    public void onTheRecordedTabletThePillSitsOnTikToksTabGroupOnEveryPage() {
+        float density = 2f;
+        Rect room = new Rect(), home = new Rect(), profile = new Rect();
+        SeeThroughBottomBar.pillBounds(SeeThroughBottomBar.tabRoom(new Rect(0, 0, 1040, 120), 0, 0, room),
+                density, false, home);
+        home.offset(960, 0);
+        SeeThroughBottomBar.pillBounds(SeeThroughBottomBar.tabRoom(new Rect(0, 0, 2960, 120), 960, 960, room),
+                density, false, profile);
+        assertEquals(new Rect(1002, -8, 1958, 118), profile);
+        assertEquals("the pill moved between Home and Profile", home, profile);
+    }
+
+    /**
+     * The lens on TikTok's own bar, no pill under it (#567), on the recorded tablet's Profile
+     * page: TikTok pads the bar's sides so its tabs sit in a group in the middle. The lens kept to
+     * the bar's whole width, so a finger sliding across the tabs took it out into the empty sides,
+     * over no tab, and a touch there started a slide. It stays over the group, and on a phone's
+     * bar, with no side padding, it still has the bar's whole width.
+     */
+    @Test
+    public void onATabletsPaddedBarTheLensWithoutAPillStaysOverTheTabs() {
+        animatorScale(0f);
+        try {
+            float density = 2f;
+            float inset = SeeThroughBottomBar.LENS_INSET_DP * density;
+            SeeThroughBottomBar.ColorLensBackground lens =
+                    new SeeThroughBottomBar.ColorLensBackground(Color.BLACK, false, density);
+            LinearLayout bar = tabletBar(context, 2960, 960, Color.WHITE);
+            select(bar, 4);
+            bar.setBackground(lens);
+            lens.setBounds(0, 0, 2960, 150);
+            android.graphics.Canvas canvas = new android.graphics.Canvas(
+                    android.graphics.Bitmap.createBitmap(2960, 150, android.graphics.Bitmap.Config.ARGB_8888));
+
+            lens.draw(canvas);
+            Rect group = new Rect(960, 0, 2000, 150);
+            assertEquals("the lens's room isn't TikTok's group of tabs", group, lens.lensArea());
+            assertFalse("a touch in the empty side counted as on the tabs", lens.lensArea().contains(100, 75));
+            View profile = bar.getChildAt(4);
+            android.graphics.RectF onProfile = new android.graphics.RectF();
+            assertTrue(SeeThroughBottomBar.lensSpan(new android.graphics.RectF(profile.getLeft(), profile.getTop(),
+                    profile.getRight(), profile.getBottom()), group, 5, density, onProfile));
+            assertLensAt("the lens isn't on Profile", onProfile, lens.lens().bounds());
+
+            lens.lens().dragX = 100;
+            lens.draw(canvas);
+            assertEquals("a finger out on the empty left took the lens off the tabs",
+                    group.left + inset, lens.lens().bounds().left, 0.5f);
+            lens.lens().dragX = 2900;
+            lens.draw(canvas);
+            assertEquals("a finger out on the empty right took the lens off the tabs",
+                    group.right - inset, lens.lens().bounds().right, 0.5f);
+            lens.lens().dragX = Float.NaN;
+
+            SeeThroughBottomBar.ColorLensBackground phone =
+                    new SeeThroughBottomBar.ColorLensBackground(Color.BLACK, false, density);
+            tabBar(context, phone);
+            assertEquals("a phone's bar lost its width", new Rect(0, 0, 1080, 150), phone.lensArea());
         } finally {
             animatorScale(1f);
         }
@@ -1630,7 +1702,7 @@ public class SeeThroughBottomBarTest {
      */
     @Test
     public void theFollowingFeedsBandUnderTheBarGoesAndComesBack() {
-        VideoOverlayHider.resolveForTests("48.1.3:wzs", BAND_ID);
+        VideoOverlayHider.resolveForTests("48.2.1:y_w", BAND_ID);
         Settings.SEE_THROUGH_BOTTOM_BAR.save(true);
         try (var controller = Robolectric.buildActivity(Activity.class).setup().visible()) {
             Activity activity = controller.get();
@@ -1662,9 +1734,9 @@ public class SeeThroughBottomBarTest {
             VideoOverlayHider.applyTo(activity);
             assertTrue("a page without the band called the overlay hooks broken: "
                             + HookStatus.missing("overlay"),
-                    HookStatus.missing("overlay").stream().noneMatch(line -> line.contains("48.1.3:wzs")));
+                    HookStatus.missing("overlay").stream().noneMatch(line -> line.contains("48.2.1:y_w")));
         } finally {
-            VideoOverlayHider.resolveForTests("48.1.3:wzs", 0);
+            VideoOverlayHider.resolveForTests("48.2.1:y_w", 0);
             HookStatus.clear();
         }
     }
@@ -1870,7 +1942,7 @@ public class SeeThroughBottomBarTest {
      */
     @Test
     public void theMainFeedStripGoesAndTheCaptionStaysAboveTheBar() {
-        VideoOverlayHider.resolveForTests("48.1.3:cve", STRIP_ID);
+        VideoOverlayHider.resolveForTests("48.2.1:e8j", STRIP_ID);
         VideoOverlayHider.resolveForTests("viewpager_container", COLUMN_ID);
         VideoOverlayHider.resolveForTests("widget_container", LAYER_ID);
         VideoOverlayHider.resolveForTests("video_seek_bar", SEEK_BAR_ID);
@@ -1964,7 +2036,7 @@ public class SeeThroughBottomBarTest {
         } finally {
             Settings.FLOATING_BOTTOM_BAR.save(false);
             VideoOverlayHider.resolveForTests("video_seek_bar", 0);
-            VideoOverlayHider.resolveForTests("48.1.3:cve", 0);
+            VideoOverlayHider.resolveForTests("48.2.1:e8j", 0);
             VideoOverlayHider.resolveForTests("viewpager_container", 0);
             VideoOverlayHider.resolveForTests("widget_container", 0);
         }
@@ -2022,7 +2094,7 @@ public class SeeThroughBottomBarTest {
      */
     @Test
     public void aLivePreviewsCardStaysAboveTheBar() {
-        VideoOverlayHider.resolveForTests("48.1.3:cve", STRIP_ID);
+        VideoOverlayHider.resolveForTests("48.2.1:e8j", STRIP_ID);
         VideoOverlayHider.resolveForTests("viewpager_container", COLUMN_ID);
         VideoOverlayHider.resolveForTests("widget_container", LAYER_ID);
         VideoOverlayHider.resolveForTests("tv_live_nickname", LIVE_NAME_ID);
@@ -2076,7 +2148,7 @@ public class SeeThroughBottomBarTest {
             assertEquals(View.VISIBLE, strip.getVisibility());
             assertEquals(0f, info.getTranslationY(), 0f);
         } finally {
-            VideoOverlayHider.resolveForTests("48.1.3:cve", 0);
+            VideoOverlayHider.resolveForTests("48.2.1:e8j", 0);
             VideoOverlayHider.resolveForTests("viewpager_container", 0);
             VideoOverlayHider.resolveForTests("widget_container", 0);
             VideoOverlayHider.resolveForTests("tv_live_nickname", 0);
@@ -2092,7 +2164,7 @@ public class SeeThroughBottomBarTest {
      */
     @Test
     public void aDramasInfoBesideTheWidgetLayerGoesUpWithIt() {
-        VideoOverlayHider.resolveForTests("48.1.3:cve", STRIP_ID);
+        VideoOverlayHider.resolveForTests("48.2.1:e8j", STRIP_ID);
         VideoOverlayHider.resolveForTests("viewpager_container", COLUMN_ID);
         VideoOverlayHider.resolveForTests("widget_container", LAYER_ID);
         VideoOverlayHider.resolveForTests("tv_drama_tips", DRAMA_TIPS_ID);
@@ -2148,7 +2220,7 @@ public class SeeThroughBottomBarTest {
             assertEquals(0f, infos[0].getTranslationY(), 0f);
             assertEquals(0f, layers[0].getTranslationY(), 0f);
         } finally {
-            VideoOverlayHider.resolveForTests("48.1.3:cve", 0);
+            VideoOverlayHider.resolveForTests("48.2.1:e8j", 0);
             VideoOverlayHider.resolveForTests("viewpager_container", 0);
             VideoOverlayHider.resolveForTests("widget_container", 0);
             VideoOverlayHider.resolveForTests("tv_drama_tips", 0);
@@ -2164,7 +2236,7 @@ public class SeeThroughBottomBarTest {
      */
     @Test
     public void aCardsSwipeHintGoesUpWithTheRoom() {
-        VideoOverlayHider.resolveForTests("48.1.3:cve", STRIP_ID);
+        VideoOverlayHider.resolveForTests("48.2.1:e8j", STRIP_ID);
         VideoOverlayHider.resolveForTests("viewpager_container", COLUMN_ID);
         VideoOverlayHider.resolveForTests("widget_container", LAYER_ID);
         VideoOverlayHider.resolveForTests("tv_swipe_up", SWIPE_HINT_ID);
@@ -2232,7 +2304,7 @@ public class SeeThroughBottomBarTest {
             assertEquals(0f, cards[0].getTranslationY(), 0f);
             assertEquals(0f, layer.getTranslationY(), 0f);
         } finally {
-            VideoOverlayHider.resolveForTests("48.1.3:cve", 0);
+            VideoOverlayHider.resolveForTests("48.2.1:e8j", 0);
             VideoOverlayHider.resolveForTests("viewpager_container", 0);
             VideoOverlayHider.resolveForTests("widget_container", 0);
             VideoOverlayHider.resolveForTests("tv_swipe_up", 0);
@@ -2248,7 +2320,7 @@ public class SeeThroughBottomBarTest {
      */
     @Test
     public void aStripTikTokShowsAgainDoesNotEndTheCollapse() {
-        VideoOverlayHider.resolveForTests("48.1.3:cve", STRIP_ID);
+        VideoOverlayHider.resolveForTests("48.2.1:e8j", STRIP_ID);
         VideoOverlayHider.resolveForTests("viewpager_container", COLUMN_ID);
         VideoOverlayHider.resolveForTests("widget_container", LAYER_ID);
         Settings.SEE_THROUGH_BOTTOM_BAR.save(true);
@@ -2297,7 +2369,7 @@ public class SeeThroughBottomBarTest {
             assertEquals(-138f, layer.getTranslationY(), 0f);
             assertTrue(SeeThroughBottomBar.collapseAllowed());
         } finally {
-            VideoOverlayHider.resolveForTests("48.1.3:cve", 0);
+            VideoOverlayHider.resolveForTests("48.2.1:e8j", 0);
             VideoOverlayHider.resolveForTests("viewpager_container", 0);
             VideoOverlayHider.resolveForTests("widget_container", 0);
         }
@@ -2331,7 +2403,7 @@ public class SeeThroughBottomBarTest {
      */
     @Test
     public void aCellHalfwayThroughASwipeDoesNotEndTheCollapse() {
-        VideoOverlayHider.resolveForTests("48.1.3:cve", STRIP_ID);
+        VideoOverlayHider.resolveForTests("48.2.1:e8j", STRIP_ID);
         VideoOverlayHider.resolveForTests("viewpager_container", COLUMN_ID);
         VideoOverlayHider.resolveForTests("widget_container", LAYER_ID);
         Settings.SEE_THROUGH_BOTTOM_BAR.save(true);
@@ -2391,7 +2463,7 @@ public class SeeThroughBottomBarTest {
                     ((View) anchors[1].getParent().getParent()).getTop() - pager.getScrollY()
                             + anchors[1].getBottom() + layers[1].getTranslationY(), 0f);
         } finally {
-            VideoOverlayHider.resolveForTests("48.1.3:cve", 0);
+            VideoOverlayHider.resolveForTests("48.2.1:e8j", 0);
             VideoOverlayHider.resolveForTests("viewpager_container", 0);
             VideoOverlayHider.resolveForTests("widget_container", 0);
         }
