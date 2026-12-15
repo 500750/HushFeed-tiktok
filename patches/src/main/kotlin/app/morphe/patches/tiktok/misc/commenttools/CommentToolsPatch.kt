@@ -58,6 +58,7 @@ import com.android.tools.smali.dexlib2.iface.reference.StringReference
 private const val EXTENSION_CLASS_DESCRIPTOR = "Lapp/morphe/extension/tiktok/comment/CommentTools;"
 private const val TRANSLATED_COMMENT_FILTER_DESCRIPTOR = "Lapp/morphe/extension/tiktok/comment/TranslatedCommentFilter;"
 internal const val COMMENT_SHEET_GATES_DESCRIPTOR = "Lapp/morphe/extension/tiktok/comment/CommentSheetGates;"
+internal const val COMMENT_REPOSTS_DESCRIPTOR = "Lapp/morphe/extension/tiktok/comment/CommentReposts;"
 private const val COMMENT_DESCRIPTOR = "Lcom/ss/android/ugc/aweme/comment/model/Comment;"
 private const val COMMENT_LIST_DESCRIPTOR = "Lcom/ss/android/ugc/aweme/comment/model/CommentItemList;"
 private const val TOUCH_LISTENER_DESCRIPTOR = "Landroid/view/View\$OnTouchListener;"
@@ -320,6 +321,18 @@ val commentToolsPatch = bytecodePatch(
                 write
             },
             {
+                // Repost from a comment's menu (#694): the long-press menu builds its Repost row
+                // only while tt_comment_repost, or tt_comment_repost_interaction for accounts in
+                // TikTok's newer repost style, is 1. Both are App AB ints, answered 1 here while
+                // the switch is on (CommentRepostsAnchorsTest holds the gate to every declared
+                // build). The AB classes are resolved first so a build without them writes nothing.
+                appAbTypedClasses()
+                val write: CommentToolsWrite = {
+                    hookAppAbIntBoundary(COMMENT_REPOSTS_DESCRIPTOR, "answer")
+                }
+                write
+            },
+            {
                 // A comment survey comes from one resolver, and an empty holder is its own answer
                 // for no survey. Hide comment surveys asks first and, on yes, answers that holder.
                 val method = CommentSurveyConfigFingerprint.method
@@ -330,6 +343,21 @@ val commentToolsPatch = bytecodePatch(
                         "Comment tools",
                         "invoke-static {}, $COMMENT_SURVEY_CLASS_DESCRIPTOR->hide()Z",
                         "sget-object v0, ${none.definingClass}->${none.name}:${none.type}\nreturn-object v0",
+                    )
+                }
+                write
+            },
+            {
+                // The "Comment refined by AI" box with Post to feed under a comment you just posted
+                // (#673) shows once the comment's row has signed up for it. Hide the Post to feed
+                // prompt turns the sign-up down, so the row is never told the box is ready.
+                val method = CommentToPostBannerListenFingerprint.method
+                method.requireLocals("Comment tools", 1)
+                val write: CommentToolsWrite = {
+                    method.guardAtEntry(
+                        "Comment tools",
+                        "invoke-static {}, $COMMENT_TO_POST_PROMPT_CLASS_DESCRIPTOR->hide()Z",
+                        "return-void",
                     )
                 }
                 write

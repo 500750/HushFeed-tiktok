@@ -22,6 +22,7 @@ import app.morphe.extension.tiktok.settings.preference.InputTextPreference;
 import app.morphe.extension.tiktok.settings.preference.NumberInputPreference;
 import app.morphe.extension.tiktok.settings.preference.SwitchListPreference;
 import app.morphe.extension.tiktok.playback.PlaybackQuality;
+import app.morphe.extension.tiktok.playback.SdrPlayback;
 import app.morphe.extension.tiktok.speed.HoldSpeedHud;
 import app.morphe.extension.tiktok.speed.PlaybackSpeedPatch;
 import java.util.ArrayList;
@@ -77,6 +78,11 @@ public final class PlaybackPreferenceCategory extends ConditionalPreferenceCateg
                             + "also lose the Auto scroll switch beside videos. Works with "
                             + "Auto-advance off too.",
                     Settings.AUTO_ADVANCE_HIDE_PANEL_ACTION));
+            addPreference(new TogglePreference(context, "Show Auto scroll in the hold menu",
+                    "Puts TikTok's own Auto scroll in the menu you get when you press and hold a "
+                            + "video, without Auto-advance. Nothing scrolls until you turn Auto "
+                            + "scroll on there. Restart TikTok to apply this.",
+                    Settings.AUTO_SCROLL_IN_MENU));
             addPreference(new TogglePreference(context, "Auto-advance in search results",
                     "Also turns on TikTok's own Auto scroll for videos opened from search. "
                             + "Restart TikTok to apply this.",
@@ -673,9 +679,16 @@ public final class PlaybackPreferenceCategory extends ConditionalPreferenceCateg
         if (SettingsStatus.sdrPlaybackEnabled) {
             addPreference(new TogglePreference(context, "Play SDR instead of HDR",
                     "HDR videos light the screen extra bright. This plays the standard (SDR) "
-                            + "version instead, so the screen doesn't jump to full brightness. "
-                            + "Videos with no standard version still play in HDR.",
+                            + "version instead, so the screen doesn't jump to full brightness.",
                     Settings.PLAY_SDR));
+            if (SdrPlayback.windowToneMaps()) {
+                addPreference(new TogglePreference(context, "Draw videos inside TikTok",
+                        "Draws videos inside TikTok instead of on a layer of their own, so a video "
+                                + "with no standard version (Dolby Vision, HDR10+) stays at normal "
+                                + "brightness too. That takes more work and a little more battery, so "
+                                + "turn it off if the feed feels choppy. Needs Play SDR instead of HDR.",
+                        Settings.PLAY_SDR_IN_WINDOW));
+            }
         }
         if (SettingsStatus.h264PlaybackEnabled) {
             addPreference(new TogglePreference(context, "Prefer H.264 video",

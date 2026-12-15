@@ -184,18 +184,18 @@ public class PictureInPictureTest {
         assertFalse(PictureInPicture.pageSelectPaused(false, true));
 
         Activity activity = owner.get();
-        assertEquals("no window, TikTok's answer stands", 1, PictureInPicture.pageSelectPaused(1));
-        assertEquals(0, PictureInPicture.pageSelectPaused(0));
+        assertTrue("no window, TikTok's answer stands", PictureInPicture.pageSelectPaused(1));
+        assertFalse(PictureInPicture.pageSelectPaused(0));
         try {
             ReflectionHelpers.setStaticField(PictureInPicture.class, "opened", new WeakReference<>(activity));
-            assertEquals("opened, but not in the window yet", 1, PictureInPicture.pageSelectPaused(1));
+            assertTrue("opened, but not in the window yet", PictureInPicture.pageSelectPaused(1));
             activity.enterPictureInPictureMode(new PictureInPictureParams.Builder().build());
-            assertEquals(0, PictureInPicture.pageSelectPaused(1));
-            assertEquals(0, PictureInPicture.pageSelectPaused(0));
+            assertFalse(PictureInPicture.pageSelectPaused(1));
+            assertFalse(PictureInPicture.pageSelectPaused(0));
         } finally {
             ReflectionHelpers.setStaticField(PictureInPicture.class, "opened", new WeakReference<Activity>(null));
         }
-        assertEquals(1, PictureInPicture.pageSelectPaused(1));
+        assertTrue(PictureInPicture.pageSelectPaused(1));
     }
 
     /**
@@ -209,18 +209,18 @@ public class PictureInPictureTest {
         assertTrue(PictureInPicture.pageSelectVisible(false, true));
 
         Activity activity = owner.get();
-        assertEquals("no window, TikTok's answer stands", 0, PictureInPicture.pageSelectVisible(0));
-        assertEquals(1, PictureInPicture.pageSelectVisible(1));
+        assertFalse("no window, TikTok's answer stands", PictureInPicture.pageSelectVisible(0));
+        assertTrue(PictureInPicture.pageSelectVisible(1));
         try {
             ReflectionHelpers.setStaticField(PictureInPicture.class, "opened", new WeakReference<>(activity));
-            assertEquals("opened, but not in the window yet", 0, PictureInPicture.pageSelectVisible(0));
+            assertFalse("opened, but not in the window yet", PictureInPicture.pageSelectVisible(0));
             activity.enterPictureInPictureMode(new PictureInPictureParams.Builder().build());
-            assertEquals(1, PictureInPicture.pageSelectVisible(0));
-            assertEquals(1, PictureInPicture.pageSelectVisible(1));
+            assertTrue(PictureInPicture.pageSelectVisible(0));
+            assertTrue(PictureInPicture.pageSelectVisible(1));
         } finally {
             ReflectionHelpers.setStaticField(PictureInPicture.class, "opened", new WeakReference<Activity>(null));
         }
-        assertEquals(0, PictureInPicture.pageSelectVisible(0));
+        assertFalse(PictureInPicture.pageSelectVisible(0));
     }
 
     /**
@@ -234,17 +234,17 @@ public class PictureInPictureTest {
         assertTrue(PictureInPicture.playerForeground(false, true));
 
         Activity activity = owner.get();
-        assertEquals("no window, TikTok's answer stands", 0, PictureInPicture.playerForeground(0));
-        assertEquals(1, PictureInPicture.playerForeground(1));
+        assertFalse("no window, TikTok's answer stands", PictureInPicture.playerForeground(0));
+        assertTrue(PictureInPicture.playerForeground(1));
         try {
             ReflectionHelpers.setStaticField(PictureInPicture.class, "opened", new WeakReference<>(activity));
-            assertEquals("opened, but not in the window yet", 0, PictureInPicture.playerForeground(0));
+            assertFalse("opened, but not in the window yet", PictureInPicture.playerForeground(0));
             activity.enterPictureInPictureMode(new PictureInPictureParams.Builder().build());
-            assertEquals(1, PictureInPicture.playerForeground(0));
+            assertTrue(PictureInPicture.playerForeground(0));
         } finally {
             ReflectionHelpers.setStaticField(PictureInPicture.class, "opened", new WeakReference<Activity>(null));
         }
-        assertEquals(0, PictureInPicture.playerForeground(0));
+        assertFalse(PictureInPicture.playerForeground(0));
     }
 
     /** #413: previous, play or pause, then next, when the video is in a pager and the window has room. */
@@ -1486,6 +1486,79 @@ public class PictureInPictureTest {
             ReflectionHelpers.setStaticField(PictureInPicture.class, "pictures",
                     ReflectionHelpers.getStaticField(PictureInPicture.class, "PIXEL_COPY"));
         }
+    }
+
+    /**
+     * #413: the black cover with its line stayed over the small window, and over the top left
+     * corner of the room grown back to full screen, until the LIVE closed. Its surface is set on
+     * top, in a layer of its own that Android takes away only with a later frame of the window,
+     * so taking the cover out of the window wasn't enough. The surface and the cover are out of
+     * sight before the cover leaves the window, whichever way it comes down.
+     */
+    @Test public void theNoPictureCoversSurfaceIsOutOfSightBeforeTheCoverLeavesTheWindow() {
+        Settings.PICTURE_IN_PICTURE.save(true);
+        Activity activity = owner.get();
+        FrameLayout content = (FrameLayout) cell.getParent();
+        activity.enterPictureInPictureMode(new PictureInPictureParams.Builder().build());
+        PictureInPicture.onModeChanged(activity, true);
+        boolean[] picture = {false};
+        ReflectionHelpers.setStaticField(PictureInPicture.class, "pictures", pictureReader(picture, new ArrayList<>()));
+        try {
+            // Grown back to full screen with the cover up.
+            PictureInPicture.liveRoomMoving(activity, content);
+            nextRoom(activity, content);
+            PictureInPicture.liveRoomSettled(activity);
+            Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(2000));
+            List<String> left = watchCoverLeave(cover(decor));
+            PictureInPicture.onModeChanged(activity, false);
+            assertNull(cover(decor));
+            assertEquals(List.of("surface gone", "cover gone"), left);
+
+            // The next room's picture showing takes it down too.
+            activity.enterPictureInPictureMode(new PictureInPictureParams.Builder().build());
+            PictureInPicture.onModeChanged(activity, true);
+            PictureInPicture.liveRoomMoving(activity, content);
+            nextRoom(activity, content);
+            PictureInPicture.liveRoomSettled(activity);
+            Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(2000));
+            left = watchCoverLeave(cover(decor));
+            picture[0] = true;
+            Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(1000));
+            assertNull(cover(decor));
+            assertEquals(List.of("surface gone", "cover gone"), left);
+        } finally {
+            ReflectionHelpers.setStaticField(PictureInPicture.class, "pictures",
+                    ReflectionHelpers.getStaticField(PictureInPicture.class, "PIXEL_COPY"));
+        }
+    }
+
+    /**
+     * Notes, as the cover holding {@code line} and its own surface leave the window, whether each
+     * was out of sight then.
+     */
+    private static List<String> watchCoverLeave(View line) {
+        assertNotNull("the cover is up", line);
+        ViewGroup cover = (ViewGroup) line.getParent();
+        SurfaceView own = null;
+        for (int i = 0; i < cover.getChildCount(); i++) {
+            if (cover.getChildAt(i) instanceof SurfaceView) own = (SurfaceView) cover.getChildAt(i);
+        }
+        assertNotNull(own);
+        List<String> left = new ArrayList<>();
+        own.addOnAttachStateChangeListener(leaving("surface", left));
+        cover.addOnAttachStateChangeListener(leaving("cover", left));
+        return left;
+    }
+
+    private static View.OnAttachStateChangeListener leaving(String what, List<String> left) {
+        return new View.OnAttachStateChangeListener() {
+            @Override public void onViewAttachedToWindow(View view) {
+            }
+
+            @Override public void onViewDetachedFromWindow(View view) {
+                left.add(what + (view.getVisibility() == View.GONE ? " gone" : " still in sight"));
+            }
+        };
     }
 
     /**

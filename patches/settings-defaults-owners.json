@@ -112,6 +112,7 @@
       "AUTO_ADVANCE",
       "AUTO_ADVANCE_LIMIT",
       "AUTO_ADVANCE_HIDE_PANEL_ACTION",
+      "AUTO_SCROLL_IN_MENU",
       "AUTO_ADVANCE_SEARCH"
     ],
     "Block author button": [
@@ -155,6 +156,7 @@
     ],
     "Block popups": [
       "POPUP_LABEL_PICKS",
+      "HIDE_EVERY_POPUP",
       "HIDE_LIVE_BUBBLE",
       "HIDE_WIND_DOWN_SCREENS"
     ],
@@ -191,6 +193,7 @@
       "HIDE_COMMENT_POLLS",
       "HIDE_COMMENT_REPLY_PREVIEWS",
       "HIDE_COMMENT_SURVEYS",
+      "HIDE_COMMENT_TO_POST_PROMPT",
       "HIDE_COMMENT_BOX_BUTTONS",
       "HIDE_COMMENT_BAR",
       "SHOW_POLL_RESULTS",
@@ -204,6 +207,7 @@
       "REMEMBER_COMMENTS_EXPANDED",
       "KEEP_VIDEO_SIZE_UNDER_COMMENTS",
       "SHARE_ANY_COMMENT",
+      "REPOST_FROM_COMMENT_MENU",
       "LARGER_COMMENT_LIKE_TARGET"
     ],
     "Confirm feed interactions": [
@@ -216,7 +220,13 @@
       "COUNT_LIKES_FOLLOWS",
       "DAILY_LIKE_LIMIT",
       "DAILY_FOLLOW_LIMIT",
-      "LIKE_FOLLOW_WAIT"
+      "HOURLY_LIKE_LIMIT",
+      "HOURLY_FOLLOW_LIMIT",
+      "LIKE_FOLLOW_WAIT",
+      "COUNT_COMMENTS",
+      "DAILY_COMMENT_LIMIT",
+      "HOURLY_COMMENT_LIMIT",
+      "COUNT_RESET"
     ],
     "Copy bio and IDs": [
       "COPY_IDS",
@@ -251,7 +261,8 @@
       "CUSTOM_OFFLINE_VIDEO_LIMIT",
       "DELETE_WATCHED_OFFLINE_VIDEOS",
       "KEEP_OFFLINE_VIDEOS",
-      "OFFLINE_BEST_QUALITY"
+      "OFFLINE_BEST_QUALITY",
+      "OFFLINE_FEED_REPLAY"
     ],
     "Dark mode": [
       "LITE_DARK_MODE"
@@ -330,6 +341,7 @@
       "MIN_VIDEO_SECONDS",
       "MAX_VIDEO_SECONDS",
       "MAX_PUBLICATION_AGE_DAYS",
+      "MIN_ACCOUNT_AGE_DAYS",
       "MAX_VIEWS_PER_LIKE",
       "MAX_VIEWS_PER_COMMENT",
       "HIDE_PROMOTIONAL_MUSIC",
@@ -353,6 +365,7 @@
       "FILTER_OFFLINE_FALLBACK_VIDEOS",
       "FILTERED_COUNT_PILL",
       "HIDE_BOTTOM_SEARCH_BAR",
+      "HIDE_PROMOTE_OFFERS",
       "LOCAL_HIDE_BUTTON",
       "BLOCK_SOUND_BUTTON",
       "HIDE_BLOCKED_SOUNDS",
@@ -378,7 +391,9 @@
       "LIVE_HIDDEN_CATEGORIES",
       "LIVE_MIN_MAX_VIEWERS",
       "LIVE_MIN_MAX_FOLLOWERS",
-      "HIDE_AI_CAST"
+      "LIVE_MIN_MAX_MINUTES",
+      "HIDE_AI_CAST",
+      "OWN_VIDEO_STATS"
     ],
     "Feed tab navigation": [
       "FEED_NAVIGATION",
@@ -409,6 +424,7 @@
       "INBOX_TAB_FLIPS_READ_RECEIPTS",
       "SEARCH_INSTEAD_OF_HOME",
       "SEARCH_BOTTOM_TAB",
+      "BOTTOM_SHORTCUT_TAB",
       "START_PAGE",
       "EXIT_WITH_ONE_BACK",
       "SHOW_FEED_BUTTONS",
@@ -449,7 +465,8 @@
       "GHOST_HIDE_LIVE_VIEWS",
       "GHOST_LIVE_DOUBLE_TAP",
       "GHOST_LOCAL_LIKES",
-      "GHOST_PRIVATE_LINKS"
+      "GHOST_PRIVATE_LINKS",
+      "GHOST_MODE_EXCLUSIONS"
     ],
     "Group likes per comment": [
       "BUNDLE_ACTIVITY_LIKES"
@@ -518,6 +535,8 @@
       "HIDE_INBOX_EMAIL_BANNER",
       "HIDE_CHAT_CALL_BUTTONS",
       "HIDE_CHAT_STICKER_BANNER",
+      "HIDE_CHAT_TIPS",
+      "HIDE_CHAT_ACTION_BAR",
       "TURN_OFF_CHAT_DOUBLE_TAP",
       "TURN_OFF_CHAT_SWIPE_REPLY",
       "HIDE_INBOX_CUSTOM_TITLES",
@@ -568,6 +587,8 @@
       "SWIPE_LEVELS_RIGHT",
       "HIDE_FEED_CAPTION",
       "HIDE_FEED_MUSIC",
+      "WIDE_FEED_MUSIC",
+      "FEED_TEXT_RAISE",
       "HIDE_FEED_ACTION_BAR",
       "HIDE_FEED_SURVEYS",
       "HIDE_FOOTNOTES",
@@ -591,6 +612,7 @@
       "SEE_THROUGH_BOTTOM_BAR",
       "SEE_THROUGH_VIDEO_IN_WINDOW",
       "PAGES_UNDER_BOTTOM_BAR",
+      "ONLY_FULL_VIDEOS_UNDER_BARS",
       "FLOATING_BOTTOM_BAR",
       "LIQUID_GLASS_BOTTOM_BAR",
       "GLASS_TAB_LENS",
@@ -793,7 +815,8 @@
       "OPEN_EXTERNAL_LINKS"
     ],
     "Open the comments at full height": [
-      "COMMENTS_FULL_HEIGHT"
+      "COMMENTS_FULL_HEIGHT",
+      "COMMENT_SHEET_HEIGHT"
     ],
     "Picture-in-picture": [
       "PICTURE_IN_PICTURE",
@@ -894,10 +917,13 @@
       "HIDE_SETTINGS_ROW",
       "SETTINGS_ROW_PICKS",
       "SETTINGS_AS_LIST",
+      "SETTINGS_CATEGORY_GRID",
+      "SETTINGS_DESCRIPTIONS_UNDER_TITLES",
       "STARTUP_MESSAGE",
       "STARTUP_MESSAGE_TITLE",
       "STARTUP_MESSAGE_TEXT",
       "STARTUP_MESSAGE_DISMISSIBLE",
+      "VEHICLE_MOTION_CUES",
       "CHECK_FOR_UPDATES",
       "NOTICES_AT_TOP",
       "NOTICE_BLUR"
@@ -926,6 +952,7 @@
       "COUNTRY_DATE_TEXT_SIZE",
       "COUNTRY_DATE_OPACITY",
       "COUNTRY_DATE_SHADOW",
+      "COUNTRY_DATE_FOLD_COUNTRY",
       "SHOW_AUTHOR_HANDLE"
     ],
     "Show commenter handle and region": [
@@ -954,6 +981,7 @@
       "LOCAL_OTHER_PROFILE_BUTTON",
       "LOCAL_PROFILE_VERIFIED_BADGE",
       "HIDE_OWN_PROFILE_RESTRICTION_NOTICE",
+      "FOLLOW_HISTORY",
       "LOCAL_PROFILE_COUNT_VALUES",
       "LOCAL_OTHER_PROFILE_VALUES"
     ],
@@ -1099,6 +1127,7 @@
     "COMMENT_TRANSLATION_TURNED_OFF": "Runtime state or legacy migration data; not a configurable feature default.",
     "ORIGINAL_AUDIO_TURNED_DUBBING_OFF": "Runtime state or legacy migration data; not a configurable feature default.",
     "COMMENTS_LEFT_EXPANDED": "Runtime state or legacy migration data; not a configurable feature default.",
+    "COUNTRY_DATE_COUNTRY_OPENED": "Runtime state or legacy migration data; not a configurable feature default.",
     "DOWNLOAD_PATH": "Runtime state or legacy migration data; not a configurable feature default.",
     "DOWNLOAD_PATHS_MIGRATED": "Runtime state or legacy migration data; not a configurable feature default.",
     "SESSION_BUDGET_PENDING": "Runtime state or legacy migration data; not a configurable feature default.",

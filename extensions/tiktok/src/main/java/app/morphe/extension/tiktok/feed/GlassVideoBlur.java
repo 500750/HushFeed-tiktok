@@ -6,6 +6,7 @@ package app.morphe.extension.tiktok.feed;
 
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.Rect;
@@ -23,6 +24,7 @@ import android.view.Surface;
 import android.view.SurfaceView;
 import android.view.TextureView;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
 
 import app.morphe.extension.shared.Logger;
@@ -32,6 +34,7 @@ import app.morphe.extension.tiktok.playback.PictureInPicture;
 import app.morphe.extension.tiktok.settings.Settings;
 
 import java.lang.ref.WeakReference;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
@@ -52,6 +55,10 @@ import java.util.List;
  * screen and the window has focus, a few times a second once the picture has stopped changing (a
  * paused video), and not at all once the switch is off, Hushfeed is paused, the bar is hidden or
  * another background replaced the glass. Android 12 added RenderEffect, so below it the switch does nothing.
+ *
+ * <p>TikTok's own views between the video and the bar (the caption, the sound line, the shade over
+ * the video's bottom) are drawn into the bar's strip over the video, in a layer of their own, so
+ * they blur with it (#573). The bar's own tabs and whatever is drawn over the bar stay out.
  */
 final class GlassVideoBlur {
     /** The sample is this many times smaller than the pill, in each direction. */
@@ -84,6 +91,32 @@ final class GlassVideoBlur {
     /** Tells a read finished; java.util.function needs API 24. */
     interface Done {
         void done(boolean copied);
+    }
+
+    /**
+     * Copies a TextureView's last frame without holding the main thread, answering PixelCopy's
+     * result later on the main thread, or returns false when it can't start one. PixelCopy on the
+     * phone; a test hands its own, since Robolectric has no texture to read.
+     */
+    interface TextureCopy {
+        boolean request(TextureView view, Bitmap frame, Copied copied);
+    }
+
+    /** PixelCopy's answer to a {@link TextureCopy}. */
+    interface Copied {
+        void copied(int result);
+    }
+
+    static TextureCopy textureCopy = TextureSource::pixelCopy;
+
+    /** PixelCopy failures in a row, each read by getBitmap after all, before it isn't asked again. */
+    static final int MAX_REFUSALS = 5;
+
+    /** Puts back PixelCopy and forgets its refusals, for tests that swap the copy. */
+    static void resetTextureCopy() {
+        textureCopy = TextureSource::pixelCopy;
+        TextureSource.copyRefused = false;
+        TextureSource.refusals = 0;
     }
 
     /** The video the pill sits over: where it is in the window, how big its buffer is, and how to read it. */
@@ -297,8 +330,125 @@ final class GlassVideoBlur {
                 || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return;
         if (painter == null) painter = new Painter();
         float blur = forBar ? blurDp(Settings.GLASS_BLUR_STRENGTH.get()) : BLUR_DP;
-        painter.draw(canvas, sample, pill, radius, blur * density, forBar && GlassRefraction.wanted(), density);
+        List<View> behind = forBar && !capturing && !captureBroken && windowToPill(view, pill, toPill, pillWindow)
+                ? viewsBehind(view, pillWindow) : null;
+        painter.draw(canvas, sample, pill, radius, blur * density, forBar && GlassRefraction.wanted(), density,
+                behind, toPill);
         drawn = painter.node;
+    }
+
+    /** True while the views behind a pill are being drawn into it, so a pill in them draws no views of its own. */
+    private static boolean capturing;
+    /** True once drawing TikTok's views into a pill failed; the pill then blurs the video alone. */
+    private static boolean captureBroken;
+    private final Matrix toPill = new Matrix();
+    private final Rect pillWindow = new Rect();
+
+    /**
+     * Fills {@code out} with the matrix from window pixels to the corner of {@code pill}, which is
+     * in {@code bar}'s pixels, and {@code pillInWindow} with the pill's place in the window for
+     * {@link #viewsBehind}. False when the bar is scaled to nothing.
+     */
+    static boolean windowToPill(View bar, Rect pill, Matrix out, Rect pillInWindow) {
+        toWindow(bar, out);
+        RectF box = new RectF(pill);
+        out.mapRect(box);
+        pillInWindow.set(Math.round(box.left), Math.round(box.top), Math.round(box.right), Math.round(box.bottom));
+        if (!out.invert(out)) return false;
+        out.postTranslate(-pill.left, -pill.top);
+        return true;
+    }
+
+    /**
+     * Fills {@code out} with the matrix from {@code view}'s own pixels to its window's, after its
+     * own and its parents' scale, offsets and scrolling, the way {@link #boundsInWindow} walks.
+     */
+    static Matrix toWindow(View view, Matrix out) {
+        out.reset();
+        View at = view;
+        while (true) {
+            Matrix own = at.getMatrix();
+            if (!own.isIdentity()) out.postConcat(own);
+            out.postTranslate(at.getLeft(), at.getTop());
+            if (!(at.getParent() instanceof View)) break;
+            at = (View) at.getParent();
+            out.postTranslate(-at.getScrollX(), -at.getScrollY());
+        }
+        return out;
+    }
+
+    /**
+     * The views a pill at {@code pillInWindow} sits over, in the order they're drawn: at each
+     * level from {@code bar} up to the window's root, the shown siblings drawn before the branch
+     * that holds the bar, with no more lift than it, that reach under the pill. The video itself
+     * comes from the player's surface, so a SurfaceView or TextureView there is left to the
+     * sample. The feed's caption, sound line and the shade TikTok lays over the video's bottom
+     * sit in these, and they went under the blurred video in the pill instead of into its blur
+     * (#573).
+     */
+    static List<View> viewsBehind(View bar, Rect pillInWindow) {
+        List<View> found = new ArrayList<>();
+        View branch = bar;
+        while (branch.getParent() instanceof ViewGroup) {
+            ViewGroup parent = (ViewGroup) branch.getParent();
+            int index = parent.indexOfChild(branch);
+            float lift = branch.getZ();
+            List<View> level = new ArrayList<>();
+            for (int i = 0; i < index; i++) {
+                View sibling = parent.getChildAt(i);
+                if (sibling.getVisibility() != View.VISIBLE || sibling.getAlpha() <= 0f
+                        || sibling.getZ() > lift || sibling.getWidth() == 0 || sibling.getHeight() == 0
+                        || sibling instanceof SurfaceView || sibling instanceof TextureView) {
+                    continue;
+                }
+                if (Rect.intersects(boundsInWindow(sibling), pillInWindow)) level.add(sibling);
+            }
+            // An outer level is drawn before everything inside the branch that holds the bar.
+            found.addAll(0, level);
+            branch = parent;
+        }
+        return found;
+    }
+
+    /**
+     * Draws {@code views} into {@code canvas}, whose origin is the pill's corner, each where it
+     * shows in the window ({@code windowToPill} maps the window onto the pill). Each view draws
+     * the way its parent has it draw: at its place, scrolled.
+     */
+    static void drawViews(Canvas canvas, List<View> views, Matrix windowToPill) {
+        Matrix at = new Matrix();
+        for (View view : views) {
+            toWindow(view, at);
+            at.postConcat(windowToPill);
+            int saved = canvas.save();
+            canvas.concat(at);
+            canvas.translate(-view.getScrollX(), -view.getScrollY());
+            view.draw(canvas);
+            canvas.restoreToCount(saved);
+        }
+    }
+
+    /**
+     * {@link #drawViews} for a pill, never twice at once, and never again once TikTok's views
+     * fail to draw there: the pill then blurs the video alone, as it did before (#573).
+     */
+    static void drawViewsOnce(Canvas canvas, List<View> views, Matrix windowToPill) {
+        if (capturing || captureBroken) return;
+        capturing = true;
+        try {
+            drawViews(canvas, views, windowToPill);
+        } catch (RuntimeException failure) {
+            captureBroken = true;
+            Logger.printException(() -> "Could not blur the views behind the bar, the video alone from now", failure);
+        } finally {
+            capturing = false;
+        }
+    }
+
+    /** Lets a test start with the views drawn again after a failure. */
+    static void resetCaptureForTests() {
+        capturing = false;
+        captureBroken = false;
     }
 
     /** Starts the loop when it isn't already going. */
@@ -579,20 +729,48 @@ final class GlassVideoBlur {
     }
 
     /**
-     * A TextureView player. PixelCopy takes only surfaces and windows, so its own getBitmap copies
-     * the whole picture, small, into one kept bitmap, and the pill's strip is cut from that. The
-     * buffer this source reports is that small copy, so the strip maps straight onto it.
+     * A TextureView player: a LIVE preview in For You, and every feed video while Play SDR instead
+     * of HDR has TikTok draw its videos in the window (#575). The whole picture is copied, small,
+     * into one kept bitmap, and the pill's strip is cut from that. The buffer this source reports
+     * is that small copy, so the strip maps straight onto it.
+     *
+     * <p>The copy is PixelCopy's, from a Surface on the view's SurfaceTexture: PixelCopy reads the
+     * frame the player last queued there on the render thread and answers later, as it does for a
+     * SurfaceView. TextureView's own getBitmap makes the main thread wait for the render thread
+     * to copy the frame, and at 20 reads a second that doubled the slow frames on the feed with
+     * both switches on (#698). A phone whose PixelCopy can't read a SurfaceTexture falls back to
+     * getBitmap for the rest of the run.
      */
+    @android.annotation.TargetApi(26)
     private static final class TextureSource implements Source {
         private final TextureView view;
         private final Rect bounds;
         private final Bitmap frame;
+
+        /** Set once PixelCopy has failed that many times on a TextureView whose getBitmap then worked. */
+        static boolean copyRefused;
+        private static int refusals;
+        /** The Surface kept on the last TextureView's SurfaceTexture, so a source found again reuses it. */
+        private static android.graphics.SurfaceTexture surfaceOf;
+        private static Surface surface;
 
         TextureSource(TextureView view, Rect bounds) {
             this.view = view;
             this.bounds = bounds;
             int[] size = frameSize(bounds);
             frame = Bitmap.createBitmap(size[0], size[1], Bitmap.Config.ARGB_8888);
+        }
+
+        /** A Surface on the view's SurfaceTexture, made once per texture, or null when it has none. */
+        private static Surface surfaceFor(TextureView view) {
+            android.graphics.SurfaceTexture texture = view.getSurfaceTexture();
+            if (texture == null) return null;
+            if (texture != surfaceOf || surface == null || !surface.isValid()) {
+                if (surface != null) surface.release();
+                surface = new Surface(texture);
+                surfaceOf = texture;
+            }
+            return surface;
         }
 
         @Override public Rect bounds() {
@@ -612,7 +790,40 @@ final class GlassVideoBlur {
         }
 
         @Override public void read(Rect from, Bitmap into, Done done) {
-            if (!view.isAvailable() || view.getBitmap(frame) == null) {
+            if (!view.isAvailable()) {
+                done.done(false);
+                return;
+            }
+            if (copyRefused || !textureCopy.request(view, frame, result -> {
+                if (result == PixelCopy.SUCCESS) {
+                    refusals = 0;
+                    copyStrip(frame, from, into);
+                    done.done(true);
+                } else if (view.isAvailable() && view.getBitmap(frame) != null) {
+                    // getBitmap read what PixelCopy wouldn't. A player that hadn't queued a frame
+                    // yet fails once; a phone whose PixelCopy can't read a texture fails every time.
+                    if (++refusals >= MAX_REFUSALS) {
+                        copyRefused = true;
+                        Logger.printInfo(() -> "Glass blur reads the TextureView on the main thread: PixelCopy answered " + result);
+                    }
+                    copyStrip(frame, from, into);
+                    done.done(true);
+                } else {
+                    done.done(false);
+                }
+            })) readNow(from, into, done);
+        }
+
+        /** PixelCopy's read of the frame the player last queued on the view's SurfaceTexture. */
+        static boolean pixelCopy(TextureView view, Bitmap frame, Copied copied) {
+            Surface target = surfaceFor(view);
+            if (target == null) return false;
+            PixelCopy.request(target, frame, copied::copied, mainHandler());
+            return true;
+        }
+
+        private void readNow(Rect from, Bitmap into, Done done) {
+            if (view.getBitmap(frame) == null) {
                 done.done(false);
                 return;
             }
@@ -625,6 +836,11 @@ final class GlassVideoBlur {
     @android.annotation.TargetApi(31)
     private static final class Painter {
         private final RenderNode node = new RenderNode("glass-video-blur");
+        /**
+         * TikTok's views behind the pill, in a layer of their own: the feed's SurfaceView clears
+         * its own area when drawn, and in the strip's node that would wipe the video under them.
+         */
+        private final RenderNode views = new RenderNode("glass-views-behind");
         private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG);
         private final Path clip = new Path();
         private final RectF box = new RectF();
@@ -634,13 +850,26 @@ final class GlassVideoBlur {
         private int bentWidth, bentHeight;
         private float bentRadius;
 
-        void draw(Canvas canvas, Bitmap sample, Rect pill, float radius, float blur, boolean bend, float density) {
+        /** {@code behind}, when not null, are the views over the video under the pill, blurred with it (#573). */
+        void draw(Canvas canvas, Bitmap sample, Rect pill, float radius, float blur, boolean bend, float density,
+                List<View> behind, Matrix windowToPill) {
             int width = pill.width(), height = pill.height();
             node.setPosition(0, 0, width, height);
             RecordingCanvas recording = node.beginRecording(width, height);
             try {
                 box.set(0, 0, width, height);
                 recording.drawBitmap(sample, null, box, paint);
+                if (behind != null && !behind.isEmpty()) {
+                    views.setPosition(0, 0, width, height);
+                    views.setUseCompositingLayer(true, null);
+                    RecordingCanvas inner = views.beginRecording(width, height);
+                    try {
+                        drawViewsOnce(inner, behind, windowToPill);
+                    } finally {
+                        views.endRecording();
+                    }
+                    recording.drawRenderNode(views);
+                }
             } finally {
                 node.endRecording();
             }
