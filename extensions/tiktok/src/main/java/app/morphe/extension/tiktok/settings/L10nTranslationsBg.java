@@ -15,7 +15,7 @@ final class L10nTranslationsBg {
     }
 
     static Map<String, String> build() {
-        Map<String, String> table = new HashMap<>(7398);
+        Map<String, String> table = new HashMap<>(7404);
         fill0(table);
         fill1(table);
         fill2(table);
@@ -6605,8 +6605,6 @@ final class L10nTranslationsBg {
                 "Звукът не можа да се запази. Опитай пак.");
         table.put("The sticker couldn't be saved. Try again.",
                 "Стикерът не можа да се запази. Опитай пак.");
-        table.put("The sticker sets TikTok adds to the sticker panel in comments and chats, the ones you can't remove, stop showing. Sets you made or added stay.",
-                "Стикер пакетите, които TikTok добавя в панела със стикери в коментарите и чатовете, тези, които не можеш да премахнеш, спират да се показват. Пакетите, които си създал или добавил, остават.");
         table.put("The sticker suggestion banner stops showing in a chat. Your own stickers are still in the sticker picker.",
                 "Банерът с предложени стикери спира да се показва в чата. Твоите стикери остават в избора на стикери.");
         table.put("The story couldn't be saved. Try again.",
@@ -6721,11 +6719,11 @@ final class L10nTranslationsBg {
                 "Това видео няма оригинален звук за запазване");
         table.put("This video has no sound of its own",
                 "Това видео няма собствен звук");
+        table.put("This video has no sound to identify",
+                "Това видео няма звук за разпознаване");
     }
 
     private static void fill54(Map<String, String> table) {
-        table.put("This video has no sound to identify",
-                "Това видео няма звук за разпознаване");
         table.put("This video has no sound to save",
                 "Това видео няма звук за запазване");
         table.put("This video is already saved",
@@ -6844,11 +6842,11 @@ final class L10nTranslationsBg {
                 "TikTok отказа. Спряно следване: %1$d.");
         table.put("TikTok removes videos saved for offline viewing after a set time, sometimes only two days, watched or not. With this on they stay until you delete them in TikTok's Offline videos settings. TikTok can still clear watched ones when your phone is low on space.",
                 "TikTok премахва видеата, запазени за офлайн гледане, след определено време, понякога само след два дни, независимо дали са гледани. Когато това е включено, те остават, докато не ги изтриеш в настройките „Офлайн видеа“ на TikTok. TikTok пак може да изчисти гледаните, когато на телефона ти не остава място.");
+        table.put("TikTok reports additional filtered accounts. This list is incomplete.",
+                "TikTok съобщава за още филтрирани акаунти. Този списък е непълен.");
     }
 
     private static void fill55(Map<String, String> table) {
-        table.put("TikTok reports additional filtered accounts. This list is incomplete.",
-                "TikTok съобщава за още филтрирани акаунти. Този списък е непълен.");
         table.put("TikTok reports no more items in this list.",
                 "Според TikTok в този списък няма повече елементи.");
         table.put("TikTok sees an empty contact list instead of yours. Find Friends and People you may know can no longer use your contacts.",
@@ -6903,6 +6901,8 @@ final class L10nTranslationsBg {
                 "Името, дадено от TikTok");
         table.put("TikTok's own notes in a chat stop showing, like a new emoji game, how to unlock a Streak or turning on message notifications. Messages people send aren't touched.",
                 "Собствените бележки на TikTok в чата спират да се показват, например нова емоджи игра, как да отключиш Streak или включване на известията за съобщения. Съобщенията, които хората изпращат, не се засягат.");
+        table.put("TikTok's own sticker sets stop showing in the sticker panel in comments and chats, the ones it adds for you and any from its sticker store. Sets you made stay.",
+                "Собствените стикер пакети на TikTok спират да се показват в панела със стикери в коментарите и чатовете, както тези, които добавя за теб, така и тези от магазина за стикери. Пакетите, които си създал, остават.");
         table.put("TikTok's own value",
                 "Собствената стойност на TikTok");
         table.put("TikTok's server picks the qualities a game LIVE can stream in, and some phones get fewer than they can handle. While you set up a LIVE, this tells the LIVE server you have a Galaxy S25 Ultra. Sign-in and everything else still see your real phone. A quality your phone can't keep up with may stutter.",
@@ -7631,6 +7631,12 @@ final class L10nTranslationsBg {
                 "Нула изключва това. Брои всяко видео, което се появи в лентата, и ти казва, когато стигнеш лимита. Отделно е от лимита на сесията за автоматично преминаване във „Възпроизвеждане“, който брои само видеата, прескочени от Hushfeed вместо теб.");
         table.put("Zero switches this off. The first time the feed opens after TikTok starts or comes back from the background, a countdown covers it for that many seconds before you can continue, or leave. Messages, profiles and search open without it.",
                 "Нула изключва това. Първия път, когато лентата се отвори, след като TikTok стартира или се върне от заден план, обратно броене я покрива за толкова секунди, преди да можеш да продължиш или да излезеш. Съобщенията, профилите и търсенето се отварят без него.");
+        table.put("[No text]",
+                "[Без текст]");
+        table.put("[Sticker]",
+                "[Стикер]");
+        table.put("[Voice comment]",
+                "[Гласов коментар]");
         table.put("autoplay auto play",
                 "автоматично възпроизвеждане автопускане autoplay");
         table.put("collapsed",
