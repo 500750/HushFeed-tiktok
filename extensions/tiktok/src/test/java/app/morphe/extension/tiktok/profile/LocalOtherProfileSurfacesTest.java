@@ -719,4 +719,82 @@ public class LocalOtherProfileSurfacesTest {
     private static void idle() {
         Shadows.shadowOf(Looper.getMainLooper()).idle();
     }
+
+    @Test public void chatCardSubstitutesOnlyEditedCountsBeforeFormatting() {
+        Settings.LOCAL_OTHER_PROFILES.save(true);
+        ChatUser user = new ChatUser(NASA);
+        Map<Metric, String> kept = fields("1200");
+        kept.put(Metric.FOLLOWING, "0");
+        assertEquals(SaveResult.SAVED, LocalOtherProfiles.saveProfile(NASA, kept, names("Space Agency", "")));
+        assertEquals(0, LocalOtherProfileNames.chatFollowing(user, 37));
+        assertEquals(1200, LocalOtherProfileNames.chatFollowers(user, 16));
+        assertEquals(16, LocalOtherProfileNames.chatFollowers(new ChatUser("1234"), 16));
+        assertEquals(16, LocalOtherProfileNames.chatFollowers(null, 16));
+        assertEquals("Space Agency", LocalOtherProfileNames.chatTitle(null, user, "NASA"));
+        assertEquals(SaveResult.SAVED, LocalOtherProfiles.saveProfile(NASA, fields("6000"), names("", "")));
+        assertEquals(37, LocalOtherProfileNames.chatFollowing(user, 37));
+        assertEquals(6000, LocalOtherProfileNames.chatFollowers(user, 16));
+        PausedProcess.set(true);
+        assertEquals(16, LocalOtherProfileNames.chatFollowers(user, 16));
+        PausedProcess.set(false);
+        Settings.LOCAL_OTHER_PROFILES.save(false);
+        assertEquals(16, LocalOtherProfileNames.chatFollowers(user, 16));
+    }
+
+    public static final class GreetingMessage {
+        private final long sender;
+        GreetingMessage(long sender) { this.sender = sender; }
+        public long getSender() { return sender; }
+    }
+
+    @Test public void theOpenedGreetingShowsTheSavedNameOnlyForItsOwnSenderAndCard() {
+        Settings.LOCAL_OTHER_PROFILES.save(true);
+        Object viewer = new Object();
+        String card = new String("same contents");
+        String other = new String("same contents");
+        GreetingMessage message = new GreetingMessage(Long.parseLong(NASA));
+        saveNames("Space Agency", "space");
+        LocalOtherProfileNames.openGreeting(viewer, card, message);
+        assertEquals("Space Agency", LocalOtherProfileNames.greetingSender(viewer, card, "NASA"));
+        assertEquals("NASA", LocalOtherProfileNames.greetingSender(viewer, other, "NASA"));
+        assertEquals("NASA", LocalOtherProfileNames.greetingSender(new Object(), card, "NASA"));
+        assertEquals(Long.parseLong(NASA), message.getSender());
+        saveNames("Stars", "");
+        assertEquals("Stars", LocalOtherProfileNames.greetingSender(viewer, card, "NASA"));
+        PausedProcess.set(true);
+        assertEquals("NASA", LocalOtherProfileNames.greetingSender(viewer, card, "NASA"));
+        PausedProcess.set(false);
+        Settings.LOCAL_OTHER_PROFILES.save(false);
+        assertEquals("NASA", LocalOtherProfileNames.greetingSender(viewer, card, "NASA"));
+        Settings.LOCAL_OTHER_PROFILES.save(true);
+        LocalOtherProfileNames.openGreeting(viewer, card, new GreetingMessage(1234));
+        assertEquals("Bob", LocalOtherProfileNames.greetingSender(viewer, card, "Bob"));
+        LocalOtherProfileNames.openGreeting(viewer, card, message);
+        LocalOtherProfileNames.openGreeting(viewer, card, null);
+        assertEquals("Bob", LocalOtherProfileNames.greetingSender(viewer, card, "Bob"));
+    }
+
+    @Test public void blockedChatUsesTheLocalNicknameBeforeFormattingTheNotice() {
+        Settings.LOCAL_OTHER_PROFILES.save(true);
+        ChatUser user = new ChatUser(NASA);
+        saveNames("Space Agency", "space");
+        assertEquals("Space Agency", LocalOtherProfileNames.chatTitle(null, user, "NASA"));
+        assertEquals("Bob", LocalOtherProfileNames.chatTitle(null, new ChatUser("1234"), "Bob"));
+        assertEquals("NASA", LocalOtherProfileNames.chatTitle(null, null, "NASA"));
+        assertEquals("Me", LocalOtherProfileNames.chatTitle(null, new ChatUser("me"), "Me"));
+        assertEquals("Space Agency", LocalOtherProfileNames.chatTitle(null, user, null));
+    }
+
+    @Test public void reusingAConversationCardDoesNotCarryOverALocalName() {
+        Settings.LOCAL_OTHER_PROFILES.save(true);
+        TextView text = new TextView(activity);
+        saveNames("Space Agency", "space");
+        text.setText(LocalOtherProfileNames.chatTitle(text, new ChatUser(NASA), "User"));
+        assertEquals("Space Agency", text.getText().toString());
+        text.setText(LocalOtherProfileNames.chatTitle(text, new ChatUser("1234"), "Bob"));
+        assertEquals(SaveResult.SAVED, LocalOtherProfiles.saveProfile(NASA, fields(""), names("Stars", "")));
+        idle();
+        assertEquals("Bob", text.getText().toString());
+    }
+
 }

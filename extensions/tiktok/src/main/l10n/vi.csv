@@ -44,7 +44,6 @@ source,target
 "%1$s isn't a language code. Use two letters, like en, es or de.","%1$s không phải là mã ngôn ngữ. Hãy dùng hai ký tự, như en, es hoặc de."
 %1$s isn't in this Lab catalog.,%1$s không có trong danh mục Lab này.
 %1$s isn't installed or doesn't take links,%1$s chưa được cài đặt hoặc không hỗ trợ liên kết
-%1$s items loaded,Đã tải %1$s mục
 %1$s left,Còn lại %1$s
 %1$s millisecond,%1$s mili-giây
 %1$s milliseconds,%1$s mili-giây
@@ -293,7 +292,6 @@ Unblock sound,Bỏ chặn âm thanh
 Blocked,Đã chặn
 Blocked %1$s,Đã chặn %1$s
 Blocked %1$s. Unblock,Đã chặn %1$s. Bỏ chặn
-Blocked account,Tài khoản bị chặn
 Blocked accounts,Tài khoản bị chặn
 Blocked and hidden creators,Nhà sáng tạo bị chặn và ẩn
 Blocked caption words,Từ khóa tiêu đề bị chặn
@@ -456,7 +454,6 @@ Couldn't read an interrupted change. Check your settings.,Không đọc được
 Couldn't read that file. Choose it again.,Không thể đọc tệp đó. Vui lòng chọn lại.
 Couldn't read that file. Try again.,Không thể đọc tệp đó. Vui lòng thử lại.
 Couldn't read that photo. Try another one.,Không thể đọc bức ảnh đó. Vui lòng chọn ảnh khác.
-Couldn't read this list. Close it and try again.,Không thể đọc danh sách này. Vui lòng đóng lại và thử lại.
 Couldn't recover a change. Restore a backup if needed.,Mất một thay đổi. Hãy dùng bản sao lưu nếu cần.
 Couldn't remove the imported font. Try again.,Không thể xóa phông chữ đã nhập. Vui lòng thử lại.
 Couldn't reset the settings. Try again.,Không thể đặt lại cài đặt. Vui lòng thử lại.
@@ -820,6 +817,9 @@ Effects,Hiệu ứng
 Series,Phim bộ
 Stickers,Nhãn dán
 AI theater,Rạp AI
+Keep Watch history on my profile,Giữ lịch sử xem trên hồ sơ của tôi
+Keep Search history on my profile,Giữ lịch sử tìm kiếm trên hồ sơ của tôi
+Keeps this shortcut once TikTok shows it for this account. Hidden shortcuts stay hidden.,Giữ lối tắt này sau khi TikTok hiển thị nó cho tài khoản này. Các lối tắt đã ẩn vẫn được ẩn.
 Hide profile shortcuts by name,Ẩn lối tắt trang cá nhân theo tên
 Hide profile views,Ẩn lượt xem trang cá nhân
 Hide promotional music,Ẩn nhạc quảng cáo
@@ -1017,9 +1017,7 @@ Hook status,Trạng thái Hook
 How far each edge press moves the video.,Khoảng cách video di chuyển khi nhấn vào mép màn hình.
 How many saves run at the same time. The others wait in line and start as each one ends.,Số lượng tệp được tải xuống cùng một lúc. Các tệp còn lại sẽ xếp hàng chờ và bắt đầu tải khi có tệp hoàn tất.
 How much of a video you watch before it's hidden next time. Zero counts it after a few seconds.,Thời lượng video bạn phải xem trước khi nó bị ẩn vào lần sau. Đặt 0 sẽ tính là đã xem sau vài giây.
-How much of the video shows through the glass pill on the main feed. Most see-through shows the most and Frosted the least.,Mức độ hiển thị của video xuyên qua thanh viên thuốc bằng kính trên bảng tin chính. Trong suốt nhất sẽ thấy rõ video nhất và Kính mờ sẽ thấy ít nhất.
 How much the video behind the glass pill on the main feed is blurred.,Mức độ làm mờ phần video nằm phía sau thanh viên thuốc bằng kính trên bảng tin chính.
-How round the main feed's floating pill and its glass lens are. Fully round gives them half circle ends.,Độ bo tròn của thanh viên thuốc nổi và kính lúp dạng kính trên bảng tin chính. Tùy chọn Bo tròn hoàn toàn sẽ làm cho hai đầu thành hình bán nguyệt.
 How tall the main feed's floating pill is inside the bar. Compact leaves more of the video showing around it. The tabs keep their size and their taps.,Chiều cao của thanh viên thuốc nổi trên bảng tin chính bên trong thanh điều hướng. Tùy chọn Nhỏ gọn sẽ hiển thị nhiều không gian video xung quanh hơn. Các thẻ vẫn giữ nguyên kích thước và vùng chạm.
 "How wide each edge strip is, as a percent of the screen width.","Độ rộng của từng dải mép màn hình, tính theo tỷ lệ phần trăm chiều rộng màn hình."
 Hushfeed,Hushfeed
@@ -1173,9 +1171,7 @@ Live photo clips: %1$s,Đoạn clip Live Photo: %1$s
 Load more,Tải thêm
 Loaded current values. Loading all known gates…,Đã tải các giá trị hiện tại. Đang tải tất cả các cổng đã biết…
 Loaded-value file export failed,Xuất tệp giá trị đã tải thất bại
-Loading cancelled. The list is incomplete.,Đã hủy tải. Danh sách chưa hoàn chỉnh.
 Loading gates…,Đang tải các cổng…
-Loading page %1$s…,Đang tải trang %1$s…
 Loading the gate list and TikTok's current values…,Đang tải danh sách cổng và các giá trị hiện tại của TikTok…
 Local profile counts,Số lượng số liệu trang cá nhân cục bộ
 Local verified badge,Huy hiệu xác minh cục bộ (tích xanh)
@@ -1238,7 +1234,6 @@ Mini dramas,Phim ngắn
 Minimum,Tối thiểu
 Minimum video length,Độ dài video tối thiểu
 More hashtags per post,Nhiều thẻ hashtag hơn trên mỗi bài đăng
-More items are available.,Có thêm nhiều mục khả dụng.
 More opens the comments,"Nhấn ""Xem thêm"" để mở bình luận"
 More options,Tùy chọn khác
 More see-through,Trong suốt hơn
@@ -1481,7 +1476,7 @@ Pick the actions to remove from the share sheet. Names you typed by hand that Ti
 Pick the buttons to take off the column. The rest stay where they are.,Chọn các nút cần gỡ khỏi cột. Các nút còn lại giữ nguyên vị trí.
 "Pick the popups to stop. The list holds the ones TikTok has tried to show on this phone, so a popup appears here after its first showing. CAPTCHA, verification, sign-in, age, ban and legal consent screens are never listed or blocked.","Chọn các cửa sổ bật lên (popup) muốn chặn. Danh sách lưu các popup mà TikTok đã thử hiển thị trên điện thoại này, do đó popup sẽ xuất hiện tại đây sau lần hiển thị đầu tiên. Màn hình xác thực CAPTCHA, xác minh, đăng nhập, độ tuổi, lệnh cấm và đồng ý pháp lý không bao giờ bị liệt kê hoặc bị chặn."
 "Pick the shortcuts to remove from the row under a profile's bio, such as TikTok Studio or Your orders. Restart TikTok to apply this.","Chọn các lối tắt cần loại bỏ khỏi hàng dưới tiểu sử trang cá nhân, chẳng hạn như TikTok Studio hoặc Đơn hàng của bạn. Khởi động lại TikTok để áp dụng."
-Pick videos to save from profile grids,Chọn video cần lưu từ lưới trang cá nhân
+Pick posts to save from grids and playlists,Chọn bài đăng để lưu từ lưới và danh sách phát
 Pick what to leave off the small line with the room ID and your connection. The rest stays on it.,Chọn những gì cần bỏ khỏi dòng nhỏ có ID phòng và kết nối của bạn. Phần còn lại vẫn giữ nguyên.
 "Picked %1$s. Save, then tap Pick all for more.","Đã chọn %1$s. Lưu, rồi chạm Chọn tất cả để tiếp tục."
 Picked videos,Các video đã chọn
@@ -1554,7 +1549,7 @@ Put %1$s in %2$s first.,Hãy đặt %1$s vào %2$s trước.
 Put back the settings saved before the last restore or reset.,Khôi phục lại các cài đặt đã lưu trước lần khôi phục hoặc đặt lại gần nhất.
 Put every setting back to its default straight away. Your current settings are kept for Undo.,Đưa toàn bộ cài đặt trở về mặc định ngay lập tức. Cài đặt hiện tại của bạn sẽ được giữ lại để hoàn tác.
 Put the comment search away,Thu gọn tìm kiếm bình luận
-"Puts a circle on each video in a profile, Liked or Favorites grid. Pick up to %1$s, then tap Save to save them one after another, with a count and Cancel.","Hiển thị một hình tròn trên mỗi video trong lưới trang cá nhân, video đã thích hoặc danh sách yêu thích. Chọn tối đa %1$s, sau đó chạm Lưu để lưu lần lượt từng video kèm số lượng và nút Hủy."
+"Tap a circle in a playlist or a profile, Liked or Favorites grid. Pick all selects up to %1$s loaded posts. Tap Save to see progress or cancel.","Chạm vào vòng tròn trong danh sách phát hoặc lưới hồ sơ, Đã thích hay Yêu thích. Chọn tất cả sẽ đánh dấu tối đa %1$s bài đã tải. Chạm vào Lưu để xem tiến trình hoặc hủy."
 "Puts a save button in the sheet a story's Share button opens. It saves the story you're watching, and holding a story still pauses it.",Thêm nút lưu vào bảng mở ra khi nhấn nút Chia sẻ của tin (story). Nút này giúp lưu tin bạn đang xem và việc nhấn giữ tin vẫn giữ chức năng tạm dừng.
 "Puts a ✓ by videos and photo posts you saved with Hushfeed, on profile grids and next to the time in the feed. Works only while Check for already-saved videos is on.",Hiển thị dấu ✓ bên cạnh các video và bài đăng ảnh bạn đã lưu bằng Hushfeed trên lưới trang cá nhân và bên cạnh mốc thời gian trên bảng tin. Chỉ hoạt động khi tính năng Kiểm tra các video đã lưu trước đó đang bật.
 "Puts your time zone after the time to the second, like EDT.","Hiển thị múi giờ của bạn chính xác đến từng giây phía sau mốc thời gian, ví dụ như EDT."
@@ -1564,7 +1559,6 @@ Putting the settings back to their defaults,Đang đưa các cài đặt trở v
 Quality,Chất lượng
 "Quality, files, subtitles and hand-off","Chất lượng, tệp, phụ đề và chuyển tiếp"
 "Quality, speed and auto-advance","Chất lượng, tốc độ và tự động chuyển tiếp"
-Read-only list. Accounts won't be opened or unblocked.,Danh sách chỉ đọc. Các tài khoản sẽ không được mở hoặc bỏ chặn.
 Reading,Đang đọc
 Reading the font file,Đang đọc tệp phông chữ
 Reading the seen-history file,Đang đọc tệp lịch sử đã xem
@@ -1718,8 +1712,6 @@ Saved in %1$s with %2$s of %3$s subtitles,Đã lưu vào %1$s kèm theo %2$s/%3$
 Saved one original photo,Đã lưu 1 ảnh gốc
 Saved one video,Đã lưu 1 video
 "Saved photos, covers, story photos and stickers that don't move are the exact files TikTok sent, not a new JPEG or PNG. Some galleries and computers can't open HEIF or WebP.","Ảnh, ảnh bìa, ảnh tin (story) và nhãn dán tĩnh được lưu đúng tệp gốc TikTok gửi chứ không phải tệp JPEG hoặc PNG mới. Một số bộ sưu tập ảnh và máy tính có thể không mở được định dạng HEIF hoặc WebP."
-Saved post,Bài đăng đã lưu
-Saved posts,Bài đăng đã lưu
 Saved the photos as a video in %1$s,Đã lưu các ảnh dưới dạng video trong %1$s
 "Saved to %1$s, but without sound","Đã lưu vào %1$s, nhưng không có âm thanh"
 Saved videos forgotten. The files are still there.,Đã xóa lịch sử ghi nhớ các video đã lưu. Các tệp vẫn còn nguyên trên máy.
@@ -1941,7 +1933,6 @@ Shows the Duet and Stitch options even when the creator turned them off. TikTok 
 Sign in to TikTok before importing watch history.,Vui lòng đăng nhập TikTok trước khi nhập lịch sử xem.
 Sign in to TikTok before saving or restoring seen history.,Vui lòng đăng nhập TikTok trước khi lưu hoặc khôi phục lịch sử đã xem.
 Sign in to edit your own profile counts,Đăng nhập để sửa số liệu trang cá nhân của bạn
-Sign in to view this list,Đăng nhập để xem danh sách này
 Sign in without a passkey,Đăng nhập không cần khóa truy cập (passkey)
 Size limit reached. Recording saved to %1$s,Đã đạt giới hạn dung lượng. Đã lưu vào %1$s
 2 GB reached. Recording goes on in a new video.,Đã đủ 2 GB. Đang ghi tiếp sang video mới.
@@ -2200,9 +2191,6 @@ The last feed capture wasn't saved. Tap to try again.,Bản chụp bảng tin g�
 The last one is still waiting for Wi-Fi,Tác vụ trước vẫn đang chờ kết nối Wi-Fi
 The last one is still waiting to start,Tác vụ gần nhất vẫn đang chờ bắt đầu
 The last report is still being saved,Báo cáo gần nhất đang được lưu
-The list changed while loading. Results are incomplete.,Danh sách đã thay đổi trong khi tải. Kết quả chưa hoàn chỉnh.
-The list reached its limit. More items may remain.,Danh sách đã đạt giới hạn tối đa. Vẫn còn có thể có thêm các mục khác.
-The list stopped making progress. Results are incomplete.,Danh sách đã ngừng cập nhật. Kết quả chưa hoàn chỉnh.
 The message didn't go through. It tries again at %1$s.,Tin nhắn không thể gửi đi. Ứng dụng sẽ thử lại lúc %1$s.
 The network proxy from that file is off. Check its address before you turn it on,Proxy mạng từ tệp đó đang tắt. Vui lòng kiểm tra địa chỉ trước khi bật
 "The override changes no fields. Edit the field values, or reset the override.",Ghi đè này không làm thay đổi trường nào. Hãy chỉnh sửa các giá trị trường hoặc đặt lại ghi đè.
@@ -2220,7 +2208,6 @@ An earlier recording is waiting. Retry or delete it.,Một bản ghi trước đ
 The recording couldn't start. Try again.,Không thể bắt đầu ghi. Vui lòng thử lại.
 The recovery record is damaged. Export a copy of the recording files or delete them.,Bản ghi khôi phục đã bị hỏng. Hãy xuất bản sao của các tệp ghi hình hoặc xóa chúng đi.
 The report couldn't be saved. Try again.,Không thể lưu báo cáo. Vui lòng thử lại.
-The request timed out. The list may be incomplete.,Yêu cầu đã quá thời hạn. Danh sách có thể chưa đầy đủ.
 The row of story avatars across the top of the Inbox goes. Stories still play from the feed and from profiles.,Hàng ảnh đại diện tin ở đầu Hộp thư đến sẽ bị gỡ. Tin (story) vẫn phát bình thường từ bảng tin và trang cá nhân.
 The saved-video choice couldn't open. Try again.,Không thể mở tùy chọn video đã lưu. Vui lòng thử lại.
 The saved-video choice is still open,Lựa chọn video đã lưu vẫn đang mở
@@ -2247,7 +2234,6 @@ There isn't enough room on the phone to record,Dung lượng điện thoại kh�
 There was nothing to put back,Không có dữ liệu nào để khôi phục
 There were no saved videos to forget,Không có video đã lưu nào để xóa lịch sử ghi nhớ
 There's no video on screen to save a frame from,Không có video trên màn hình để lưu khung hình
-These are posts saved by your signed-in account. Other Favorites categories aren't included.,Đây là các bài đăng do tài khoản đã đăng nhập của bạn lưu. Các danh mục Yêu thích khác không bao gồm ở đây.
 These loaded values are for a different TikTok version,Các giá trị này dành cho phiên bản TikTok khác
 These notes are in English.,Các ghi chú này bằng tiếng Anh.
 This LIVE's stream can't be saved,Luồng phát LIVE này không thể lưu được
@@ -2262,7 +2248,6 @@ This gate type isn't supported,Loại cổng này không được hỗ trợ
 "This key touches account safety. Forcing it can change login, region, payment or security checks.","Khóa này đụng chạm đến an toàn tài khoản. Ép buộc nó có thể thay đổi các kiểm tra về đăng nhập, khu vực, thanh toán hoặc bảo mật."
 "This line opens a rule and doesn't finish it: %1$s. Write two phrases as ""a"" & ""b"" for both, or ""a"" !& ""b"" for the first without the second.","Dòng này mở đầu một quy tắc nhưng chưa kết thúc: %1$s. Hãy viết hai cụm từ dạng “a” & “b” nếu cần cả hai, hoặc “a” !& “b” nếu cần cụm thứ nhất mà không có cụm thứ hai."
 This list is too long to preview here. Saving still follows the usual limit.,Danh sách này quá dài để xem trước tại đây. Việc lưu vẫn tuân theo giới hạn thông thường.
-This list isn't available on this TikTok build.,Danh sách này không khả dụng trên bản dựng TikTok này.
 This original sound isn't on YouTube Music,Âm thanh gốc này không có trên YouTube Music
 "This phone has no file picker, so there's no way to choose a file here",Điện thoại này không có trình chọn tệp nên không thể chọn tệp tại đây
 This preset isn't available for your installed TikTok version.,Cấu hình sẵn này không khả dụng cho phiên bản TikTok đã cài đặt của bạn.
@@ -2283,6 +2268,7 @@ Three at once,Ba tệp cùng lúc
 Thumbs down blocks the commenter,Nút không thích giúp chặn người bình luận
 TikTok account facts,Thông tin tài khoản TikTok
 TikTok can't lock without a phone screen lock,TikTok không khóa được nếu máy chưa có khóa màn hình
+Screen lock didn't open. Tap Unlock to try again.,Không mở được khóa màn hình. Chạm Mở khóa để thử lại.
 "TikTok checks how it was signed and installed. This answers those checks the way the Play Store version would. Try it if follows or likes undo themselves after a refresh. It may not help, since TikTok has other checks.",TikTok kiểm tra cách ứng dụng được ký chữ ký số và cài đặt. Tùy chọn này phản hồi các kiểm tra đó theo cách của bản Play Store. Hãy thử nếu các lượt theo dõi hoặc thích tự động hủy sau khi làm mới. Tùy chọn có thể không hiệu quả nếu TikTok dùng các biện pháp kiểm tra khác.
 TikTok closed during these saves,TikTok đã đóng trong quá trình lưu
 "TikTok closed three times within a minute of starting, so Hushfeed paused itself. Your settings stay as they are.","TikTok đã đóng 3 lần trong vòng một phút kể từ khi khởi động, do đó Hushfeed đã tự động tạm dừng. Cài đặt của bạn vẫn được giữ nguyên."
@@ -2311,14 +2297,11 @@ TikTok refused the comment with code %1$s,TikTok từ chối bình luận với 
 TikTok refused the like with code %1$s,TikTok từ chối lượt thích với mã %1$s
 TikTok refused the comment: %1$s,TikTok từ chối bình luận: %1$s
 TikTok refused the like: %1$s,TikTok từ chối lượt thích: %1$s
-TikTok refused this request (%1$s).,TikTok đã từ chối yêu cầu này (%1$s).
 "TikTok removes videos saved for offline viewing after a set time, sometimes only two days, watched or not. With this on they stay until you delete them in TikTok's Offline videos settings. TikTok can still clear watched ones when your phone is low on space.","TikTok xóa các video đã lưu để xem ngoại tuyến sau một khoảng thời gian nhất định (thỉnh thoảng chỉ hai ngày), dù đã xem hay chưa. Khi bật tính năng này, các video sẽ được giữ lại cho đến khi bạn tự xóa chúng trong phần cài đặt Video ngoại tuyến của TikTok. TikTok vẫn có thể xóa các video đã xem khi điện thoại của bạn sắp hết dung lượng."
 Delete watched offline videos,Xóa video ngoại tuyến đã xem
 "Each time TikTok starts, deletes the offline videos you've already watched, so the next download fills their places with new ones. A video counts as watched once it's been on screen.","Mỗi lần TikTok khởi động, xóa các video ngoại tuyến bạn đã xem, để lần tải xuống tiếp theo lấp chỗ của chúng bằng video mới. Một video được tính là đã xem ngay khi nó xuất hiện trên màn hình."
 1 unwatched offline video left,Còn 1 video ngoại tuyến chưa xem
 %1$d unwatched offline videos left,Còn %1$d video ngoại tuyến chưa xem
-TikTok reports additional filtered accounts. This list is incomplete.,TikTok báo cáo có thêm các tài khoản bị lọc. Danh sách này chưa đầy đủ.
-TikTok reports no more items in this list.,TikTok báo cáo không còn mục nào khác trong danh sách này.
 TikTok sees an empty contact list instead of yours. Find Friends and People you may know can no longer use your contacts.,TikTok nhìn thấy danh sách liên hệ trống thay vì danh sách của bạn. Các tính năng Tìm bạn bè và Người bạn có thể biết sẽ không thể sử dụng danh sách liên hệ của bạn nữa.
 "TikTok sees an empty list of apps instead of the apps on your phone. Checks for one specific app, such as when TikTok opens an app you tap, still work.",TikTok nhìn thấy danh sách ứng dụng trống thay vì các ứng dụng trên điện thoại của bạn. Việc kiểm tra một ứng dụng cụ thể (chẳng hạn như khi TikTok mở ứng dụng bạn chạm vào) vẫn hoạt động bình thường.
 TikTok slips the videos it saved for offline viewing back into For You when it can't load enough new ones. This takes them all out. Your offline list stays as it is.,TikTok tự động đưa các video đã lưu để xem ngoại tuyến quay lại thẻ Dành cho bạn khi không thể tải đủ video mới. Tùy chọn này sẽ ngăn chặn việc đó. Danh sách ngoại tuyến của bạn được giữ nguyên.
@@ -2334,7 +2317,6 @@ TikTok's messages didn't start in time. It tries again at %1$s.,Tin nhắn của
 TikTok's own name,Tên gốc của TikTok
 TikTok's own value,Giá trị gốc của TikTok
 TikTok's size,Kích thước của TikTok
-TikTok's total: %1$s. Filtered accounts: %2$s.,Tổng số của TikTok: %1$s. Tài khoản bị lọc: %2$s.
 Timed logging stopped,Đã dừng ghi nhật ký theo thời gian
 Times you can open the feed anyway,Số lần bạn vẫn có thể mở bảng tin
 Today can't start over while Wait a day to loosen the budget is on. The day starts over at %1$s.,"Không thể làm mới ngày hôm nay khi đang bật tính năng ""Chờ một ngày để nới lỏng ngân sách"". Ngày mới sẽ bắt đầu vào lúc %1$s."
@@ -2532,7 +2514,6 @@ YouTube Music didn't open. Open it yourself to search.,Không mở được YouT
 YouTube Music isn't installed,Chưa cài đặt ứng dụng YouTube Music
 Your Long press choice runs only on the left and right thirds of the video. A press in the middle still opens TikTok's own menu. It needs a Long press choice other than TikTok default.,Tùy chọn nhấn giữ của bạn chỉ hoạt động ở một phần ba phía bên trái và bên phải của video. Nhấn vào phần giữa vẫn mở menu mặc định của TikTok. Cần chọn một thao tác nhấn giữ khác với mặc định của TikTok.
 Your TikTok account changed. Choose the file again for this account.,Tài khoản TikTok của bạn đã thay đổi. Vui lòng chọn lại tệp cho tài khoản này.
-Your account changed. Close this list and open it again.,Tài khoản của bạn đã thay đổi. Vui lòng đóng danh sách này và mở lại.
 Your account changed. Open the count editor again.,Tài khoản đã đổi. Hãy mở lại trình sửa số liệu.
 Your downloader app isn't installed. Check Downloads.,Chưa cài ứng dụng tải xuống. Hãy xem mục Tải xuống.
 Your feed,Bảng tin của bạn
@@ -2540,6 +2521,10 @@ Your feed. Your rules.,Bảng tin của bạn. Quy tắc của bạn.
 Your filters hid everything TikTok just sent. Most were %1$s.,Các bộ lọc của bạn đã ẩn tất cả nội dung TikTok vừa gửi. Phần lớn là %1$s.
 "Your filters hid everything TikTok sent, %1$d times in a row. Most were %2$s.",Các bộ lọc của bạn đã ẩn tất cả nội dung do TikTok gửi trong %1$d lần liên tiếp. Phần lớn là %2$s.
 "Your network proxy was kept, since a backup can't change it",Proxy mạng của bạn được giữ nguyên vì tệp sao lưu không thể thay đổi cài đặt này
+That file turned on a network proxy: %1$s,Tệp đó đã bật proxy mạng: %1$s
+That file turned off the %1$s switch,Tệp đó đã tắt công tắc %1$s
+That file changed the website in shared links to %1$s,Tệp đó đã đổi trang web trong các liên kết chia sẻ thành %1$s
+That file made the save button send links to %1$s,Tệp đó khiến nút lưu gửi liên kết sang %1$s
 "Your operator's name, like T-Mobile.","Tên nhà mạng của bạn, ví dụ T-Mobile."
 "Your operator's numeric code, like 310260.","Mã số nhà mạng của bạn, ví dụ 310260."
 Your seen history changed before the import finished. Choose the file again.,Lịch sử đã xem của bạn đã thay đổi trước khi quá trình nhập hoàn tất. Vui lòng chọn lại tệp.
@@ -2641,7 +2626,6 @@ Use this phone's own IDs,Dùng ID của chính điện thoại này
 TikTok goes back to this phone's IDs after the restart. Tap again to cancel.,TikTok quay lại ID của điện thoại này sau khi khởi động lại. Nhấn lần nữa để hủy.
 "On a one-photo post, Download video makes an MP4 with the post's sound and no TikTok logo or end card. On a post with several photos, Download asks if you want the originals or one video. A photo story saves as a video too.","Đối với bài đăng 1 ảnh, nút Tải xuống video sẽ tạo tệp MP4 kèm âm thanh bài đăng và không có logo TikTok hay đoạn kết. Đối với bài đăng nhiều ảnh, nút Tải xuống sẽ hỏi bạn muốn lấy các ảnh gốc hay 1 video tổng hợp. Tin dạng ảnh cũng được lưu thành video."
 How long each photo stays on screen in a video made from a photo post. A post with just one photo runs as long as its sound. A story's video runs as long as the story does.,Thời gian mỗi bức ảnh hiển thị trên màn hình trong video được tạo từ bài đăng ảnh. Bài đăng chỉ có một ảnh sẽ dài bằng âm thanh của nó. Video của tin dài bằng chính tin đó.
-Stop loading,Dừng tải
 Recording files deleted,Đã xóa các tệp ghi hình
 Hide story views,Ẩn lượt xem tin
 You stay off the viewer list of stories you watch. Needs Ghost mode on.,Bạn sẽ không có tên trong danh sách người xem của những tin bạn xem. Yêu cầu bật Chế độ ẩn danh.
@@ -2694,7 +2678,9 @@ Pick comments from your comment history to delete.,Chọn bình luận trong l�
 Removing all comments in %1$d,Xóa tất cả bình luận sau %1$d
 Removing the picked comments in %1$d,Xóa bình luận đã chọn sau %1$d
 Unfollow accounts that don't follow you back,Bỏ theo dõi tài khoản không theo dõi lại bạn
-"Checks your followers first and says how many it found, then unfollows them one after another. Accounts that follow you back stay.","Kiểm tra người theo dõi của bạn trước và cho biết tìm thấy bao nhiêu, rồi bỏ theo dõi từng tài khoản một. Tài khoản theo dõi lại bạn vẫn được giữ."
+"Check who doesn't follow you back, then pick who to unfollow.","Xem ai không theo dõi lại bạn, rồi chọn người bạn muốn bỏ theo dõi."
+Pick who to unfollow,Chọn người bạn muốn bỏ theo dõi
+Unfollow (%1$d),Bỏ theo dõi (%1$d)
 Checking who you follow: %1$d,Đang kiểm tra người bạn theo dõi: %1$d
 Checking your followers: %1$d,Đang kiểm tra người theo dõi bạn: %1$d
 Everyone you follow follows you back,Mọi người bạn theo dõi đều theo dõi lại bạn
@@ -3108,10 +3094,10 @@ Promo words,Từ quảng cáo
 "Separate words or phrases with commas, like casino, promo code. Capital letters don't matter, and ""a"" & ""b"" or ""a"" !& ""b"" work as they do for Blocked caption words.","Phân tách các từ hoặc cụm từ bằng dấu phẩy, như casino, promo code. Chữ hoa không quan trọng, và ""a"" & ""b"" hoặc ""a"" !& ""b"" hoạt động như trong Từ khóa tiêu đề bị chặn."
 Skipped a promo line,Đã bỏ qua dòng quảng cáo
 Country and date text size,Cỡ chữ quốc gia và ngày
-"Use 0 to match the post date's size, or %1$d to %2$d. Sizes only the line under the caption and keeps Android's font scaling.","Dùng 0 để bằng cỡ ngày đăng, hoặc từ %1$d đến %2$d. Chỉ đổi cỡ dòng dưới chú thích và giữ tỷ lệ phông chữ của Android."
+"Use 0 for the usual size or %1$d to %2$d for the country and date, beside the name or under the caption.",Dùng 0 cho cỡ chữ thông thường hoặc chọn từ %1$d đến %2$d cho quốc gia và ngày bên cạnh tên hoặc dưới chú thích.
 Post date's size,Cỡ ngày đăng
 Country and date opacity,Độ đục của quốc gia và ngày
-"How solid the line under the caption is drawn, from 10 to 100. Lower lets more of the video show through.","Mức đậm của dòng dưới chú thích, từ 10 đến 100. Giá trị thấp hơn cho thấy nhiều video phía sau hơn."
+Choose 10 to 100 for the country and date. Lower values let more of the video show through.,Chọn từ 10 đến 100 cho quốc gia và ngày. Giá trị càng thấp thì video phía sau chữ càng rõ.
 Shadow under the country and date,Bóng dưới quốc gia và ngày
 Draws a dark shadow under the line's letters so it stays readable on bright videos.,Vẽ bóng tối dưới chữ của dòng để dễ đọc trên video sáng.
 Tap brings the controls back,Chạm để hiện lại điều khiển
@@ -3213,7 +3199,7 @@ Show notices at the top,Hiện thông báo ở phía trên
 Blur behind notices,Làm mờ phía sau thông báo
 Blur the video behind Hushfeed's notices so they look like frosted glass. Needs Android 12 and up. Away from a video they keep the plain dark look.,"Làm mờ video phía sau các thông báo của Hushfeed để chúng trông như kính mờ. Yêu cầu Android 12 trở lên. Khi không nằm trên video, thông báo vẫn giữ giao diện tối thông thường."
 Glass sheets and menus,Bảng và menu dạng kính
-"Draws the comment sheet, the share sheet, a video's long-press menu, the profile's side menu and Hushfeed's own windows as glass in their own color, with a thin bright edge. On Android 12 and up what's behind them is blurred. Glass opacity and Pill corners set how solid and how round they are. A LIVE room's own panels stay as they are.","Hiển thị bảng bình luận, bảng chia sẻ, menu nhấn giữ trên video, menu bên của hồ sơ và các cửa sổ của chính Hushfeed như kính theo màu riêng của chúng, với một viền sáng mỏng. Trên Android 12 trở lên, những gì phía sau sẽ được làm mờ. Độ đục của kính và Góc bo thanh viên thuốc quyết định chúng đặc và bo tròn đến mức nào. Các bảng riêng của phòng LIVE vẫn giữ nguyên."
+"Use glass for sheets, long-press menus, message alerts and block warnings. Android 12 and up can blur the background. LIVE panels stay as they are.","Dùng hiệu ứng kính cho các bảng, menu nhấn giữ, thông báo tin nhắn và cảnh báo chặn. Android 12 trở lên có thể làm mờ nền. Các bảng LIVE vẫn giữ nguyên."
 Local edits on other profiles,Chỉnh sửa cục bộ trên hồ sơ khác
 "Adds an Edit on this phone button under the @username on someone else's profile. Set their follower, following and likes counts, and pick a profile picture and a cover for them. The cover shows as a banner at the top of their profile, even if they never set one. It's all kept on this phone, nothing is sent to TikTok, and Use TikTok's in the editor puts a profile back.","Thêm nút Sửa trên điện thoại này dưới @tên người dùng trên hồ sơ của người khác. Đặt số người theo dõi, đang theo dõi và lượt thích, rồi chọn ảnh đại diện và ảnh bìa cho tài khoản đó. Ảnh bìa hiện thành biểu ngữ ở đầu hồ sơ, kể cả khi họ chưa từng đặt. Mọi thứ được giữ trên điện thoại này, không gửi gì cho TikTok, và nút Giá trị của TikTok trong trình chỉnh sửa đưa hồ sơ về như cũ."
 Edit on this phone,Sửa trên điện thoại này
@@ -3488,6 +3474,7 @@ Missed messages,Tin nhắn bị lỡ
 "Each try that didn't go through, newest first, with the chat and why.","Mỗi lần thử không thành công, mới nhất trước, kèm đoạn chat và lý do."
 Nothing was missed,Không lỡ tin nào
 Try %1$d of %2$d.,Lần thử %1$d trên %2$d.
+No more replies loaded,Không tải được thêm phản hồi
 No more tries that day.,Không còn lần thử nào trong ngày đó.
 The chat didn't turn up on this account.,Đoạn chat không xuất hiện trong tài khoản này.
 Nobody was signed in to TikTok.,Không ai đăng nhập TikTok.
@@ -3500,7 +3487,7 @@ Hide the email prompt,Ẩn lời nhắc nhận email
 Hide TikTok's sticker sets,Ẩn bộ nhãn dán của TikTok
 "TikTok's own sticker sets stop showing in the sticker panel in comments and chats, the ones it adds for you and any from its sticker store. Sets you made stay.","Các bộ nhãn dán của chính TikTok sẽ không hiện nữa trong bảng nhãn dán ở bình luận và tin nhắn, cả những bộ TikTok thêm cho bạn lẫn những bộ từ cửa hàng nhãn dán. Các bộ bạn đã tạo vẫn được giữ lại."
 Hide the Create a story page,Ẩn trang Tạo tin
-The page asking you to post a story that TikTok can add after the last story when you swipe through them full screen. Restart TikTok to apply this.,Trang mời bạn đăng tin mà TikTok có thể thêm sau tin cuối cùng khi bạn lướt xem các tin ở chế độ toàn màn hình. Khởi động lại TikTok để áp dụng.
+Hide prompts to post a story or add close friends after the last story. Restart TikTok to apply this.,Ẩn lời mời đăng tin hoặc thêm bạn thân sau tin cuối cùng. Khởi động lại TikTok để áp dụng thay đổi.
 "Ask before Not interested, Unfollow and Block","Hỏi trước khi Không quan tâm, bỏ theo dõi và chặn"
 "A short sheet asks if you're sure before Not interested, unfollowing or blocking goes through. Cancel sends nothing. It covers Hushfeed's Not interested and Block buttons, Not interested in TikTok's share and long press menu, and the Following button TikTok shows for accounts you follow.","Một bảng ngắn sẽ hỏi bạn có chắc không trước khi Không quan tâm, bỏ theo dõi hoặc chặn được thực hiện. Hủy sẽ không gửi gì. Áp dụng cho nút Không quan tâm và Chặn của Hushfeed, Không quan tâm trong menu chia sẻ và nhấn giữ của TikTok, và nút Đang theo dõi mà TikTok hiển thị cho tài khoản bạn theo dõi."
 Not interested in this video?,Không quan tâm đến video này?
@@ -3714,3 +3701,299 @@ Date saves by when they were posted,Ghi ngày đăng cho nội dung đã lưu
 "Photos and videos you save carry the date the post went up, so your gallery sorts them by that day instead of the day you saved them.","Ảnh và video bạn lưu mang ngày bài viết được đăng, nên thư viện sắp xếp chúng theo ngày đó thay vì ngày bạn lưu."
 Folder per creator,Thư mục riêng cho từng nhà sáng tạo
 "Each creator's videos and photos go in a folder named after them, inside the destinations above. It's the same as starting a filename with {creator}/.","Video và ảnh của mỗi nhà sáng tạo được lưu vào một thư mục mang tên họ, bên trong các nơi lưu ở trên. Giống như bắt đầu tên tệp bằng {creator}/."
+Edit unread count,Sửa số tin nhắn chưa đọc
+Press and hold a chat to change its count on this phone. Read receipts stay the same.,Nhấn giữ một cuộc trò chuyện để đổi số trên điện thoại này. Trạng thái đã đọc không thay đổi.
+Reset unread counts,Đặt lại số tin nhắn chưa đọc
+Restore the real counts for every chat on this account.,Khôi phục số tin nhắn thực tế cho mọi cuộc trò chuyện của tài khoản này.
+Enter a number from 0 to 999.,Nhập một số từ 0 đến 999.
+Refresh your Inbox,Làm mới hộp thư
+200 chats saved. Reset one first.,Đã đủ 200 cuộc trò chuyện. Hãy xóa một mục.
+0 to 999,Từ 0 đến 999
+Comment translation languages,Ngôn ngữ dịch bình luận
+"Enter codes like am, en. Tap Translate under a comment or reply to see each language. Leave blank to turn it off.","Nhập mã như am, en. Nhấn Dịch bên dưới bình luận hoặc câu trả lời để xem từng ngôn ngữ. Để trống để tắt."
+Translate,Dịch
+Hold a comment to share,Nhấn giữ bình luận để chia sẻ
+Open TikTok's share panel instead of the usual menu. Turn this off to use Block or Show account country.,Mở bảng chia sẻ của TikTok thay cho trình đơn thông thường. Tắt tùy chọn này để chặn hoặc xem quốc gia của tài khoản.
+Hide LIVE battles,Ẩn trận đấu LIVE
+Skip LIVEs with a battle in progress. Other co-hosted LIVEs stay in the feed.,Bỏ qua LIVE đang có trận đấu. Các LIVE khác có nhiều chủ phòng vẫn hiện trên bảng tin.
+Fade out the eye,Làm mờ dần biểu tượng mắt
+Same as feed,Giống bảng tin
+Double tap on profile videos,Nhấn đúp vào video từ hồ sơ
+When to use double tap,Khi nào dùng nhấn đúp
+Swipe left on profile videos,Vuốt sang trái trên video từ hồ sơ
+When to use swipe left,Khi nào dùng vuốt sang trái
+Both,Cả hai
+Only in Clear display,Chỉ khi bật màn hình sạch
+Only outside Clear display,Chỉ khi tắt màn hình sạch
+Collections in the corner,Bộ sưu tập ở góc
+Show collections in the bottom right when you swipe left.,Hiện bộ sưu tập ở góc dưới bên phải khi vuốt sang trái.
+Keep counts on my comments,Giữ số lượt thích trên bình luận của tôi
+Show likes on your own comments and replies.,Hiện lượt thích trên bình luận và phản hồi của chính bạn.
+Keep music playing alongside TikTok,Tiếp tục phát nhạc cùng TikTok
+Let other apps keep playing even when a video has sound. This takes priority over waiting for a video to start.,Cho phép ứng dụng khác tiếp tục phát ngay cả khi video có âm thanh. Tùy chọn này được ưu tiên hơn việc chờ video bắt đầu.
+Hide Join this hashtag,Ẩn nút Tham gia hashtag này
+Hide the button for posting a video on hashtag pages.,Ẩn nút đăng video trên các trang hashtag.
+Long-press menu actions,Thao tác khi nhấn giữ
+Actions on Share,Thao tác trong mục Chia sẻ
+Check actions to hide them. Use the arrows to change their order.,Đánh dấu thao tác để ẩn. Dùng mũi tên để đổi thứ tự.
+Open the long-press menu at full height,Mở menu nhấn giữ hết chiều cao
+Open Share at full height,Mở mục Chia sẻ hết chiều cao
+Long-press actions in view,Số thao tác hiển thị khi nhấn giữ
+Share actions in view,Số thao tác hiển thị khi chia sẻ
+Choose how many actions to show at first. Zero keeps TikTok's layout. Full height takes priority.,Chọn số thao tác hiện lúc đầu. Số 0 giữ bố cục của TikTok. Chế độ hiển thị hết chiều cao được ưu tiên.
+Separate download buttons,Nút tải xuống riêng
+Replace Download in Share with two choices for this video. Your usual watermark setting stays the same.,Thay nút Tải xuống trong menu Chia sẻ bằng hai lựa chọn cho video này. Cài đặt hình mờ của bạn vẫn giữ nguyên.
+Download with watermark,Tải có hình mờ
+Download without watermark,Tải không có hình mờ
+Create a streak card,Tạo thẻ chuỗi tin nhắn
+Make a video for your gallery. You can also hold More in a private chat to open the editor.,Tạo video để lưu vào thư viện. Bạn cũng có thể nhấn giữ nút Thêm trong cuộc trò chuyện riêng để mở trình chỉnh sửa.
+Streak days,Số ngày liên tiếp
+Days as friends,Số ngày kết bạn
+Messages,Tin nhắn
+Your handle,Tên người dùng của bạn
+Friend's handle,Tên người dùng của bạn bè
+Streak Pet,Thú cưng chuỗi
+Replay,Phát lại
+Use the video from your gallery to add it to your Story. Only streak days are required.,Thêm video từ thư viện vào nhật ký của bạn. Chỉ cần nhập số ngày liên tiếp.
+Your photo,Ảnh của bạn
+Friend's photo,Ảnh bạn bè
+Block stickers from comments,Chặn nhãn dán từ bình luận
+Press and hold a comment to block its sticker. Other comments by that person stay.,Nhấn giữ bình luận để chặn nhãn dán trong đó. Các bình luận khác của người đó vẫn hiện.
+Blocked sticker IDs,ID nhãn dán đã chặn
+Remove an ID to unblock a sticker. Separate IDs with commas.,Xóa một ID để bỏ chặn nhãn dán. Dùng dấu phẩy để phân tách các ID.
+Hide the Trending stickers tab,Ẩn thẻ nhãn dán thịnh hành
+Remove Trending from the sticker panel in comments and chats.,Bỏ thẻ Thịnh hành khỏi bảng nhãn dán trong bình luận và cuộc trò chuyện.
+Hide comments with trending stickers,Ẩn bình luận có nhãn dán thịnh hành
+Hide comments and replies with stickers TikTok marks as trending or loads in Trending. Your own stay.,Ẩn bình luận và câu trả lời có nhãn dán mà TikTok đánh dấu là thịnh hành hoặc tải vào thẻ Thịnh hành. Nội dung của bạn vẫn hiện.
+Block this sticker,Chặn nhãn dán này
+Sticker blocked,Đã chặn nhãn dán
+Sticker unblocked,Đã bỏ chặn nhãn dán
+Replies per tap,Số phản hồi mỗi lần nhấn
+TikTok may show fewer replies.,TikTok có thể hiển thị ít phản hồi hơn.
+Newest stories first in Following,Tin mới nhất hiện trước trong Đang Follow
+Sort the circles by each account's latest story. Your circle and LIVEs stay in place.,Sắp xếp các vòng tròn theo tin mới nhất của từng tài khoản. Vòng tròn của bạn và các buổi LIVE vẫn ở vị trí cũ.
+Classic comment emoji,Biểu tượng cảm xúc cổ điển trong bình luận
+Hold the emoji button while writing a comment to pick a face. Codes like [proud] show as emoji on your phone. Other people may see the code.,"Khi viết bình luận, hãy nhấn giữ nút biểu tượng cảm xúc để chọn một khuôn mặt. Các mã như [proud] sẽ hiện thành biểu tượng cảm xúc trên điện thoại của bạn. Người khác có thể thấy mã."
+That emoji won't fit in this comment,Bình luận không còn đủ chỗ cho biểu tượng cảm xúc này
+Landscape,Chế độ ngang
+Full screen button on vertical videos,Nút toàn màn hình trên video dọc
+"Open a vertical video in landscape. On For You, swipe up for wide videos.","Mở video dọc ở chế độ ngang. Trong mục Dành cho bạn, vuốt lên để xem video màn ảnh rộng."
+Clear display in landscape,Ẩn nút điều khiển ở chế độ ngang
+Hide controls right away. Tap the video and use the three-dot menu to turn this off.,Ẩn ngay các nút điều khiển. Nhấn vào video rồi mở menu ba chấm để tắt tùy chọn này.
+Choose a collection in landscape,Chọn bộ sưu tập ở chế độ ngang
+Pick a collection when you add a video to Favorites.,Chọn bộ sưu tập khi thêm video vào mục Yêu thích.
+Black landscape menu,Menu màu đen ở chế độ ngang
+Give the three-dot menu a solid black background.,Dùng nền đen không trong suốt cho menu ba chấm.
+Exit clear display,Hiện lại nút điều khiển
+Hide the creator's name,Ẩn tên nhà sáng tạo
+Hide the name or @username above the caption. The date stays visible.,Ẩn tên hoặc @username phía trên chú thích. Ngày vẫn hiển thị.
+Show shared posts separately,Hiển thị riêng từng bài viết được chia sẻ
+"Reopen a private chat to see each shared post on its own, so you can tell which one a reply goes with.",Mở lại cuộc trò chuyện riêng để xem từng bài viết được chia sẻ và biết câu trả lời dành cho bài nào.
+Translate LIVE chat,Dịch trò chuyện LIVE
+Manual only,Chỉ dịch thủ công
+Reopen the LIVE to apply. Automatic uses TikTok's translator for new comments in supported languages. You can still translate individual comments.,"Mở lại LIVE để áp dụng. Ở chế độ tự động, TikTok dịch các bình luận mới bằng ngôn ngữ được hỗ trợ. Bạn vẫn có thể dịch từng bình luận."
+Keep the original frame rate on upload,Giữ tốc độ khung hình gốc khi tải lên
+Keep up to 120 fps on supported phones. TikTok may still lower it after upload.,Giữ tối đa 120 khung hình/giây trên điện thoại hỗ trợ. TikTok vẫn có thể giảm tốc độ khung hình sau khi tải lên.
+Profile text size,Cỡ chữ trên hồ sơ
+"Use 0 for the usual size, or %1$d to %2$d for bios, counts and details under the @username.","Dùng 0 cho cỡ chữ thông thường hoặc chọn từ %1$d đến %2$d cho tiểu sử, các con số và thông tin dưới @username."
+Hide profile counts or tabs,Ẩn số liệu hoặc thẻ trên hồ sơ
+Hide just the number to keep the list available. Hiding a tab removes its number too.,Chỉ ẩn con số để vẫn mở được danh sách. Nếu ẩn thẻ thì con số cũng biến mất.
+Follower count,Số người theo dõi
+Following count,Số tài khoản đang theo dõi
+Followers tab,Thẻ Người theo dõi
+Following tab,Thẻ Đang theo dõi
+"Show the country under the @username. If TikTok only gives a posting location, you'll see that instead. You can also check in the share sheet.","Hiện quốc gia dưới @username. Nếu TikTok chỉ cho biết nơi đăng video, bạn sẽ thấy địa điểm đó. Bạn cũng có thể kiểm tra trong menu chia sẻ."
+Hide the floating Inbox count,Ẩn số thông báo nổi trên Hộp thư
+Hide the bubble above Inbox and keep the count on the tab.,Ẩn bong bóng phía trên Hộp thư và giữ số thông báo trên thẻ.
+Show full Activity text,Hiện toàn bộ nội dung trong Hoạt động
+Read long notifications in Activity without opening them.,Đọc thông báo dài trong Hoạt động mà không cần mở từng thông báo.
+Move video buttons to the bottom,Chuyển nút video xuống dưới
+"Put Like, Comments, Save and Share below the caption on the main feed.","Đặt Thích, Bình luận, Lưu và Chia sẻ bên dưới chú thích trên bảng tin chính."
+Delay video covers,Hiện ảnh bìa video muộn hơn
+Stop cover images from flashing as you swipe. They still appear if a video takes a while to load.,Ngăn ảnh bìa nhấp nháy khi vuốt. Ảnh bìa vẫn hiện nếu video tải chậm.
+Saved collections,Bộ sưu tập đã lưu
+Saved collections on the app icon,Bộ sưu tập đã lưu trên biểu tượng ứng dụng
+Replace Start recording with Saved collections. Hold TikTok's icon and tap the shortcut to open all your collections. Hidden shortcuts stay hidden.,Thay Bắt đầu quay bằng Bộ sưu tập đã lưu. Nhấn giữ biểu tượng TikTok rồi nhấn lối tắt để mở tất cả bộ sưu tập của bạn. Các lối tắt đã ẩn vẫn được ẩn.
+Open all collections directly,Mở thẳng tất cả bộ sưu tập
+Hold Favorites to open the full list without tapping More.,Nhấn giữ mục Yêu thích để mở toàn bộ danh sách mà không cần nhấn Thêm.
+Quick collection count,Số bộ sưu tập trong danh sách nhanh
+How many collections to show before More.,Số bộ sưu tập hiển thị trước mục Thêm.
+Collection order,Thứ tự bộ sưu tập
+Separate names with | to show them first in both lists. Other collections keep their order.,Ngăn cách tên bằng | để hiện chúng trước trong cả hai danh sách. Các bộ sưu tập khác giữ nguyên thứ tự.
+Hide Create new collection,Ẩn nút Tạo bộ sưu tập mới
+Remove the create button from the full list.,Bỏ nút tạo khỏi danh sách đầy đủ.
+Glass feed tabs,Thẻ bảng tin dạng kính
+"Show glass behind Following, For You and the other tabs at the top of the feed.","Hiện nền kính sau mục Đang theo dõi, Dành cho bạn và các thẻ khác ở đầu bảng tin."
+Choose streak friends,Chọn bạn để duy trì chuỗi
+"Pick from your message contacts, recent chats first.",Chọn từ danh bạ tin nhắn. Các cuộc trò chuyện gần đây hiện trước.
+Saved sticker,Nhãn dán đã lưu
+Choose a saved sticker for your streaks.,Chọn một nhãn dán đã lưu cho chuỗi của bạn.
+Your sticker replaces the message while sparks are off.,Nhãn dán thay thế tin nhắn khi bạn tắt tia lửa.
+Use message instead,Dùng tin nhắn thay thế
+Open your Inbox first,Mở Hộp thư trước
+Couldn't load the list. Try again.,Không tải được danh sách. Thử lại.
+Sticker %1$d,Nhãn dán %1$d
+Chat is off while you watch unseen.,Tính năng trò chuyện bị tắt khi bạn xem ẩn danh.
+"Following: %1$d reported, %2$d scanned.","Đang theo dõi: hiển thị %1$d, đã kiểm tra %2$d."
+Following scanned: %1$d,Số tài khoản bạn theo dõi đã được kiểm tra: %1$d
+"Followers: %1$d on your profile, %2$d scanned. %3$d missing.","Người theo dõi: %1$d trên hồ sơ, đã kiểm tra %2$d. Thiếu %3$d."
+No one to unfollow in the scanned list.,Không có ai để bỏ theo dõi trong danh sách đã kiểm tra.
+Show inactive or restricted accounts (%1$d),Hiện tài khoản không hoạt động hoặc bị hạn chế (%1$d)
+Inactive or restricted (%1$s),Không hoạt động hoặc bị hạn chế (%1$s)
+Allow hardware decoding at startup,Cho phép giải mã bằng phần cứng khi khởi động
+Lets TikTok use your phone's video decoder from the first video. It can still switch to software when needed.,TikTok có thể dùng bộ giải mã video của điện thoại ngay từ video đầu tiên và chuyển sang giải mã bằng phần mềm khi cần.
+Disable QUIC,Tắt QUIC
+Asks TikTok to use TCP. Works with or without a proxy.,Yêu cầu TikTok dùng TCP. Hoạt động cả khi có và không có proxy.
+Feed videos to preload,Video trên bảng tin cần tải trước
+Choose how many upcoming videos to preload (1 to 20). Use 0 for TikTok's default. Higher counts use more data. Restart TikTok to apply this.,Chọn số video tiếp theo cần tải trước (từ 1 đến 20). Nhập 0 để dùng mặc định của TikTok. Tải trước càng nhiều video thì càng tốn dữ liệu. Khởi động lại TikTok để áp dụng thay đổi.
+All accounts share a limit of %1$s videos. A lower limit removes older videos from this account. You can undo right away.,Tất cả tài khoản dùng chung giới hạn %1$s video. Giảm giới hạn sẽ xóa video cũ khỏi lịch sử của tài khoản này. Bạn có thể hoàn tác ngay.
+Couldn't change the seen history limit. Try again.,Không thể đổi giới hạn lịch sử xem. Hãy thử lại.
+Days to remember a video. Zero removes the age limit.,Số ngày ghi nhớ video. Đặt bằng 0 để bỏ giới hạn thời gian.
+Seen history is full. Lower a limit.,Đã đầy. Hạ giới hạn.
+Seen history limit (experimental),Giới hạn lịch sử xem (thử nghiệm)
+Larger limits need more app memory.,Giới hạn cao hơn cần nhiều bộ nhớ ứng dụng hơn.
+Search your followers,Tìm trong danh sách người theo dõi
+Search up to %1$s followers on this phone by name or @username.,Tìm theo tên hoặc @tên_người_dùng trong tối đa %1$s người theo dõi trên điện thoại này.
+Search stopped at %1$s followers.,Tìm kiếm dừng ở %1$s người theo dõi.
+TikTok returned fewer followers than it counted.,TikTok hiển thị ít người theo dõi hơn số đã đếm.
+Matches (%1$s),Kết quả trùng khớp (%1$s)
+Open TikTok's list to unblock one account at a time.,Mở danh sách của TikTok để bỏ chặn từng tài khoản.
+Save chat media,Lưu nội dung trò chuyện
+"Hold a photo, video or voice message to save it. Disappearing messages stay private.","Nhấn giữ ảnh, video hoặc tin nhắn thoại để lưu. Tin nhắn tự biến mất vẫn được giữ riêng tư."
+Mark notifications as read,Đánh dấu thông báo là đã đọc
+Opening the Inbox marks Activity and New followers as read. Chats keep their unread counts.,"Khi bạn mở Hộp thư, Hoạt động và Người theo dõi mới sẽ được đánh dấu là đã đọc. Số tin nhắn chưa đọc trong các cuộc trò chuyện không đổi."
+Upload to WebDAV,Tải lên WebDAV
+WebDAV folder (HTTPS),Thư mục WebDAV (HTTPS)
+Password,Mật khẩu
+Couldn't set up WebDAV. Check the folder and credentials.,Không thể thiết lập WebDAV. Kiểm tra thư mục và thông tin đăng nhập.
+Saved locally. WebDAV failed.,Đã lưu. WebDAV bị lỗi.
+Upload new gallery videos saved by Hushfeed to an HTTPS folder. Temporary failures get two retries.,"Tải các video mới mà Hushfeed lưu trong thư viện lên một thư mục HTTPS. Nếu có lỗi tạm thời, ứng dụng sẽ thử lại hai lần."
+Locked vault,Kho có khóa
+Saved to the locked vault,Đã lưu vào kho có khóa
+Copy a video to your gallery,Sao chép một video vào thư viện
+Encrypt Hushfeed videos here instead of saving to the gallery or WebDAV. LIVE recordings stay in the gallery. Export before uninstalling.,Mã hóa video Hushfeed tại đây thay vì lưu vào thư viện hoặc WebDAV. Bản ghi LIVE vẫn ở trong thư viện. Hãy xuất video trước khi gỡ cài đặt.
+Archive new posts,Lưu trữ bài đăng mới
+Tap Watch creator in a profile's share sheet to save new public posts that allow downloads. TikTok checks while you use the app. This doesn't follow anyone.,Nhấn Theo dõi bài mới trong bảng chia sẻ hồ sơ để lưu bài đăng công khai mới cho phép tải xuống. TikTok kiểm tra khi bạn dùng ứng dụng. Thao tác này không thêm ai vào danh sách đang theo dõi.
+Watch creator,Theo dõi bài mới
+Stop watching,Dừng theo dõi bài mới
+Stop watching a creator first,Hãy bỏ theo dõi một kênh trước
+Hide the camera button,Ẩn nút máy ảnh
+Hide the gallery button,Ẩn nút thư viện ảnh
+Hide the emoji button,Ẩn nút biểu tượng cảm xúc
+Hide the voice message button,Ẩn nút tin nhắn thoại
+Hide Try effect,Ẩn nút Dùng thử hiệu ứng
+Hide the reaction tray,Ẩn thanh cảm xúc
+Reopen the chat to update the message box.,Mở lại cuộc trò chuyện để cập nhật ô tin nhắn.
+Shared posts stay visible.,Bài đăng được chia sẻ vẫn hiển thị.
+Long press a message to see the menu without the row of emoji.,Nhấn giữ tin nhắn để xem menu mà không có hàng biểu tượng cảm xúc.
+Hide LIVEs from these creators,Ẩn LIVE của những nhà sáng tạo này
+Hide their rooms in feed posts and LIVE lists on this phone. Separate handles or user IDs with commas.,Ẩn phòng của họ trong bảng tin và danh sách LIVE trên điện thoại này. Phân tách tên hoặc ID người dùng bằng dấu phẩy.
+Start chat log,Bắt đầu ghi nhật ký trò chuyện
+Save the log before leaving this LIVE,Lưu nhật ký trước khi rời LIVE này
+Save chat log,Lưu nhật ký trò chuyện
+"Up to 2,000 visible messages without sender names.","Tối đa 2.000 tin nhắn hiển thị, không kèm tên người gửi."
+Discard chat log,Bỏ nhật ký trò chuyện
+Hide Streak Pet,Ẩn thú cưng chuỗi
+Hide the pet and its shortcuts on this device when you open a chat.,Ẩn thú cưng và các lối tắt đến thú cưng trên thiết bị này khi bạn mở cuộc trò chuyện.
+Grayscale videos,Video đen trắng
+Plays feed and search videos in black and white. The controls keep their colors. This can use more battery.,Phát video trên bảng tin và trong kết quả tìm kiếm ở chế độ đen trắng. Các nút điều khiển vẫn giữ nguyên màu sắc. Chế độ này có thể tốn pin hơn.
+Compact settings rows,Thu gọn các hàng cài đặt
+Leave less space above and below each setting. The text stays the same size.,Giảm khoảng trống trên và dưới mỗi cài đặt mà không đổi cỡ chữ.
+Material icons for categories,Biểu tượng Material cho danh mục
+Use Material icons on the settings home page and in the category bar.,Dùng biểu tượng Material trên trang chính của cài đặt và thanh danh mục.
+Button gradient,Chuyển màu nút
+Choose a second color for TikTok's primary buttons. The gradient starts with your accent color.,Chọn màu thứ hai cho các nút chính của TikTok. Dải màu bắt đầu từ màu nhấn của bạn.
+Comment sheet opacity,Độ mờ đục của bảng bình luận
+Lower this to see the full-size video behind comments. At 100 the sheet keeps its usual look.,"Giảm giá trị này để xem video ở kích thước đầy đủ phía sau bình luận. Ở mức 100, bảng vẫn hiển thị như bình thường."
+Pinch to zoom in LIVEs,Phóng to LIVE bằng hai ngón tay
+Reopen a portrait LIVE. Spread two fingers to zoom in and hide chat. Lift a finger to go back.,Mở lại LIVE theo chiều dọc. Tách hai ngón tay để phóng to video và ẩn cuộc trò chuyện. Nhấc một ngón tay lên để trở lại như cũ.
+Timed LIVE recording,Hẹn giờ ghi LIVE
+Interrupted,Bị gián đoạn
+Start failed,Không thể bắt đầu ghi
+Canceled,Đã hủy
+Scheduled,Đã hẹn giờ
+Recording,Đang ghi
+Missed,Đã bỏ lỡ
+Saved part of the LIVE,Đã lưu một phần phiên LIVE
+Nothing saved,Không lưu được gì
+Allow notifications to see the Stop button.,Cho phép gửi thông báo để thấy nút Dừng.
+Open a LIVE while signed in to schedule a recording.,Đăng nhập và mở một phiên LIVE để hẹn giờ ghi.
+The LIVE changed. Open the recorder again.,Phiên LIVE đã thay đổi. Hãy mở lại trình ghi.
+Start in,Bắt đầu sau
+Record for,Ghi trong
+Now,Ngay bây giờ
+%d min,%d phút
+Record @%s,Ghi LIVE của @%s
+"Only this stream will be saved, even if you leave. Use the notification to stop it.","Chỉ phiên LIVE này được lưu, kể cả khi bạn rời đi. Bạn có thể dừng ghi ngay trên thông báo."
+Schedule,Hẹn giờ
+Couldn't schedule this LIVE. You can record up to two different streams.,Không thể hẹn giờ ghi phiên LIVE này. Bạn có thể ghi tối đa hai phiên LIVE khác nhau.
+Story Highlights,Tin nổi bật
+Show the Highlights row on your profile when TikTok offers it. TikTok decides which stories you can add and whether it saves your changes.,Hiển thị hàng tin nổi bật trên trang cá nhân của bạn khi TikTok hỗ trợ tính năng này. TikTok quyết định bạn có thể thêm những tin nào và có lưu các thay đổi của bạn hay không.
+LIVE %1$d scheduled,Đã lên lịch LIVE %1$d
+Gallery video preview,Xem trước video từ thư viện
+Show a Preview video button on the camera and LIVE preview screens. The video plays only on your device. It won't be recorded or broadcast.,Hiện nút Xem trước video trên màn hình camera và màn hình xem trước LIVE. Video chỉ phát trên thiết bị của bạn. Video sẽ không được ghi lại hay phát trực tiếp.
+Preview video,Xem trước video
+Local preview,Xem trước trên máy
+Close preview,Đóng bản xem trước
+Couldn't open your videos. Try again.,Không thể mở video của bạn. Vui lòng thử lại.
+Couldn't play this video. Try another one.,Không thể phát video này. Hãy thử video khác.
+Settings and privacy / Content preferences,Tùy chọn nội dung
+Settings and privacy / LIVE,LIVE
+Settings and privacy / Family Pairing,Gia đình Thông minh
+Settings and privacy / Sign up,Đăng ký
+Settings and privacy / Inbox & Messaging,Hộp thư & tin nhắn
+Settings and privacy / Playback,Phát
+Settings and privacy / Display,Hiển thị
+Settings and privacy / Free up space,Giải phóng dung lượng
+Settings and privacy / Data Saver,Trình Tiết kiệm Dữ liệu
+Settings and privacy / Help Center,Trung tâm Trợ giúp
+Settings and privacy / Privacy Center,Trung tâm quyền riêng tư
+Settings and privacy / Terms and Policies,Điều khoản và Chính sách
+Settings and privacy / Policy updates,Cập nhật chính sách
+Settings and privacy / Manage posts,Quản lý bài đăng
+Settings and privacy / Time and well-being,Thời gian và sức khỏe
+Settings and privacy / Security & permissions,Bảo mật & quyền
+Settings and privacy / Share profile,Chia sẻ hồ sơ
+Settings and privacy / Private account,Tài khoản riêng tư
+Close Friends,Bạn thân
+Settings and privacy / Blocked accounts,Tài khoản bị chặn
+Settings and privacy / Comments,Bình luận
+Settings and privacy / Reuse of content,Sử dụng lại nội dung
+Settings and privacy / Display profile when sharing links,Hiển thị hồ sơ khi chia sẻ liên kết
+Settings and privacy / Downloads,Tải về
+Settings and privacy / Following list,Danh sách Đã follow
+Settings and privacy / Liked videos,Video đã thích
+Settings and privacy / Viewers,Người xem
+Settings and privacy / Music,Âm nhạc
+Settings and privacy / Activity center,Trung tâm hoạt động
+Settings and privacy / Ads,Quảng cáo
+Settings and privacy / Accessibility,Trợ năng
+Settings and privacy / Contacts and location,Thông tin liên hệ và vị trí
+Settings and privacy / Offline videos,Video ngoại tuyến
+Settings and privacy / Safety Center,Trung tâm An toàn
+Settings and privacy / Switch account,Chuyển đổi tài khoản
+Settings and privacy / Log out,Đăng xuất
+Choose how much shows through glass sheets and the bottom bar. LIVE panels stay as they are.,Chọn độ trong suốt của các bảng dạng kính và thanh dưới cùng. Các bảng LIVE không thay đổi.
+"Round the corners of glass sheets, the floating bar and its lens. LIVE panels stay as they are.","Bo góc các bảng dạng kính, thanh nổi và thấu kính trên thanh. Các bảng LIVE không thay đổi."
+"On the main feed, the eye fades after two seconds. Tap the same spot to bring the controls back.","Trên bảng tin chính, biểu tượng con mắt mờ dần sau hai giây. Nhấn vào chỗ cũ để hiện lại các nút điều khiển."
+Hide the story count on Following,Ẩn số tin ở mục Đang theo dõi
+Hide just the story count at the top of the Following feed. The circles stay visible.,Chỉ ẩn số tin ở đầu bảng tin Đang theo dõi. Các vòng tròn vẫn hiện.
+Show captions on silent or vibrate,Hiện phụ đề khi điện thoại để im lặng hoặc rung
+"Show available captions when your phone is on silent or vibrate, even in Clear display.","Hiện phụ đề có sẵn khi điện thoại ở chế độ im lặng hoặc rung, kể cả khi bật Xóa hiển thị."
+Show captions at low volume,Hiện phụ đề khi âm lượng thấp
+"Show available captions at or below your chosen media volume, even in Clear display.","Hiện phụ đề có sẵn khi âm lượng nội dung nghe nhìn bằng hoặc thấp hơn mức đã chọn, kể cả khi bật Xóa hiển thị."
+Caption volume threshold,Ngưỡng âm lượng để hiện phụ đề
+Use 0 for mute only. This won't change your volume.,Chọn 0 để chỉ hiện khi tắt tiếng. Mức âm lượng sẽ không thay đổi.
+Remove Activity and system notifications,Xóa thông báo hoạt động và thông báo hệ thống
+Deleting Activity and system notifications in %1$d,Thông báo hoạt động và thông báo hệ thống sẽ bị xóa sau %1$d giây
+Open Inbox first to load System notifications,Mở Hộp thư trước để tải thông báo hệ thống
+A notification list is unavailable. Removed %1$d.,Không mở được danh sách. Đã xóa %1$d.
+Delete notifications from both lists in this account. This also removes them on your other devices.,Xóa thông báo ở cả hai danh sách của tài khoản này. Các thông báo đó cũng sẽ bị xóa trên các thiết bị khác của bạn.
+Hide my profile photo on this phone,Ẩn ảnh hồ sơ của tôi trên điện thoại này
+Show a placeholder for your picture here. Other people still see your photo.,Hiện biểu tượng mặc định thay cho ảnh của bạn ở đây. Người khác vẫn thấy ảnh của bạn.
+Clear profile views on this phone,Xóa lịch sử xem hồ sơ trên điện thoại này
+Hide past visits for this account. New visits still appear.,Ẩn các lượt xem hồ sơ trước đây của tài khoản này. Các lượt xem mới vẫn hiển thị.
+Restore profile views,Khôi phục lịch sử xem hồ sơ
+Show past visits that TikTok still has for this account.,Hiện các lượt xem trước đây mà TikTok vẫn lưu cho tài khoản này.
+Reopen Profile views to see the change,Mở lại mục Lượt xem hồ sơ để thấy thay đổi
+Sign in to change profile views,Đăng nhập để thay đổi lịch sử xem hồ sơ

@@ -206,6 +206,25 @@ public class OfflineVideoQualityTest {
     }
 
     /** #563: the storage estimate grows by how much bigger the saved gears run than TikTok's picks. */
+    @Test public void thePickerUsesTheSameSizeAsDownloadsAfterSavingSharperGears() {
+        switchOn();
+        try {
+            Settings.CUSTOM_OFFLINE_VIDEO_LIMIT.save(4);
+            Settings.CUSTOM_OFFLINE_VIDEOS.save(true);
+            assertEquals(8, CustomOfflineVideosLimitPatch.getCustomOfflineVideoSizeMbOrOriginal(200));
+            assertEquals(Collections.singletonList(sharp), OfflineVideoQuality.downloadGears(1, gears, aweme("1"), video));
+            assertEquals(32, CustomOfflineVideosLimitPatch.getCustomOfflineVideoSizeMbOrOriginal(200));
+            Settings.OFFLINE_BEST_QUALITY.save(false);
+            assertEquals(8, CustomOfflineVideosLimitPatch.getCustomOfflineVideoSizeMbOrOriginal(200));
+            Settings.CUSTOM_OFFLINE_VIDEOS.save(false);
+            assertEquals(200, CustomOfflineVideosLimitPatch.getCustomOfflineVideoSizeMbOrOriginal(200));
+        } finally {
+            Settings.CUSTOM_OFFLINE_VIDEO_LIMIT.resetToDefault();
+            Settings.CUSTOM_OFFLINE_VIDEOS.resetToDefault();
+        }
+    }
+
+    /** Updates the estimate as more videos arrive. */
     @Test public void theStorageEstimateFollowsTheSavedGearsWhileTheSwitchIsOn() {
         long tiktok = CustomOfflineVideosLimitPatch.storageBytes(1000);
         assertEquals("switch off, TikTok's reckoning", tiktok, OfflineVideoQuality.storageBytes(1000));
@@ -451,7 +470,7 @@ public class OfflineVideoQualityTest {
         assertEquals("key" + (over - 1), OfflineVideoQuality.remembered("v" + (over - 1)));
     }
 
-    /** A gear as 48.2.3's offline row has it: TikTok's name, a bitrate, its codec code and an address. */
+    /** A gear as 48.3.2's offline row has it: TikTok's name, a bitrate, its codec code and an address. */
     public static final class Gear {
         public final String gearName;
         public final int bitRate;
@@ -594,7 +613,7 @@ public class OfflineVideoQualityTest {
         }
     }
 
-    /** 48.2.3's BitRate as it is made: empty, then filled through its setters. */
+    /** 48.3.2's BitRate as it is made: empty, then filled through its setters. */
     public static final class Settable {
         private String gearName;
         private int bitRate;
@@ -620,7 +639,7 @@ public class OfflineVideoQualityTest {
         @Override public String toString() { return gearName; }
     }
 
-    /** 48.2.3's UrlModel, filled through its setters. */
+    /** 48.3.2's UrlModel, filled through its setters. */
     public static final class SettableAddress extends UrlModel {
         private List<String> urls = Collections.emptyList();
         private String key;
@@ -876,7 +895,7 @@ public class OfflineVideoQualityTest {
 
     /**
      * #563 on the S22: with Prefer H.264 on, 55 of 60 saves took HEVC or ByteVC2 gears, and the
-     * line named neither the saved gear's codec nor whether the post listed any H.264 gear. 48.2.3's
+     * line named neither the saved gear's codec nor whether the post listed any H.264 gear. 48.3.2's
      * BitRate says its codec only as is_bytevc1 (0 H.264, 1 HEVC, 2 ByteVC2), the same code its
      * gear name ends in. The post here is shaped like the S22's: the row's one light HEVC gear,
      * then HEVC at 1080p and 720p, the row's own gear again, two H.264 gears at 540p and a

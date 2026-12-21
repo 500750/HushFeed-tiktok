@@ -6,6 +6,7 @@
  */
 package app.morphe.extension.tiktok.comment;
 
+import android.graphics.Color;
 import android.graphics.PorterDuff;
 import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
@@ -68,6 +69,16 @@ import java.util.WeakHashMap;
  * sits underneath it.
  */
 public final class CommentTools {
+    /** Only the count on a single View replies request. TikTok still handles the cursor and the response. */
+    public static int replyPageSize(int original) {
+        if (original <= 0) return original;
+        switch (Settings.COMMENT_REPLY_PAGE_SIZE.get()) {
+            case "20": return 20;
+            case "50": return 50;
+            default: return original;
+        }
+    }
+
     /** The optional suggested-search banner, not Hushfeed's loaded-comment search box. */
     public static boolean shouldHideCommentSearchSuggestions() {
         HookStatus.bound("comment search suggestions", "comment_top banner factory");
@@ -245,29 +256,29 @@ public final class CommentTools {
     }
 
     private static final String POLL_HOOK_FAMILY = "comment polls";
-    private static final String[] DISLIKE_BUTTON_IDS = {"48.2.3:lih"};
+    private static final String[] DISLIKE_BUTTON_IDS = {"48.3.2:llh"};
 
     /** One log line for a cell with no thumbs down, not a verdict on the build. */
     private static boolean warnedNoDislikeControl;
-    private static final String[] DISLIKE_ICON_IDS = {"48.2.3:o12"};
+    private static final String[] DISLIKE_ICON_IDS = {"48.3.2:o4j"};
     /**
      * The share arrow in the thumbs down's own box (#667). TikTok shows one of three icons there by
      * alpha: this arrow where the App AB gate comment_share_expose_revamp is 1 or more (and its tap
      * shares), the thumbs down where it's 0, the filled thumbs down on a comment you disliked.
      */
-    private static final String[] SLOT_SHARE_ICON_IDS = {"48.2.3:nwz"};
+    private static final String[] SLOT_SHARE_ICON_IDS = {"48.3.2:o0h"};
     private static final String[] LIKE_COUNT_IDS = {"tv_like_count"};
     /**
      * The box holding the heart and the count beside it (#622). The thumbs down sits in a box of its
      * own beside it, so it stays.
      */
-    private static final String[] LIKE_BUTTON_IDS = {"48.2.3:oqy"};
+    private static final String[] LIKE_BUTTON_IDS = {"48.3.2:oue"};
     /**
      * The frame holding the commenter's picture, in comments and replies alike (#352). The name
      * is placed after it, and the text and the row under it line up with the name, so with the
      * frame gone they all move over to the row's own padding.
      */
-    private static final String[] AVATAR_IDS = {"48.2.3:k43"};
+    private static final String[] AVATAR_IDS = {"48.3.2:k79"};
     /**
      * Faded enough to read as blocked, still readable. At 0.35 the comment text dropped to about
      * 3:1 on the sheet, which is below the floor for text of that size.
@@ -339,26 +350,41 @@ public final class CommentTools {
 
     /** Rows already holding their controls hidden, so a rebound row doesn't add a second listener. */
     private static final Set<View> HELD_ROWS = Collections.newSetFromMap(new WeakHashMap<>());
+    private static final Set<View> OWN_COUNT_ROWS = Collections.newSetFromMap(new WeakHashMap<>());
+    private static final WeakHashMap<View, Integer> HIDDEN_COUNTS = new WeakHashMap<>();
 
     private CommentTools() {
     }
 
-    /**
-     * Takes the like count, the heart and the thumbs down off a row (#314, #317, #622). Posted because TikTok writes
-     * both during the same bind. Thumbs down blocks the commenter keeps its button whatever the
-     * other switch says, since that's the button it blocks with.
-     */
-    private static void hideRowControls(View itemView) {
-        if (!hidesLikeCount() && !hidesLikeButton() && !hidesThumbsDown() && !hidesAvatars()) return;
-        itemView.post(() -> {
-            hideControlsNow(itemView);
-            if (HELD_ROWS.add(itemView)) {
-                itemView.addOnLayoutChangeListener(
-                        (row, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
-                            if (hideControlsNow(row)) layOutAgain(row);
-                        });
+    /** Hide the count before the first frame, including on a detached or recycled row. */
+    private static void hideRowControls(View itemView, Object manager) {
+        OWN_COUNT_ROWS.remove(itemView);
+        if (hidesLikeCount() && Settings.KEEP_OWN_COMMENT_LIKE_COUNT.get()) {
+            try {
+                Object comment = findComment(manager);
+                if (comment != null && isOwnComment(comment, signedInUserId())) {
+                    OWN_COUNT_ROWS.add(itemView);
+                    // TikTok hides zero counts. Never restore the previous author's count over that.
+                    Object likes = Reflect.property(comment, "getDiggCount", "diggCount");
+                    if (!(likes instanceof Number) || ((Number) likes).longValue() <= 0) {
+                        HIDDEN_COUNTS.remove(commentControl(itemView, LIKE_COUNT_IDS));
+                    }
+                }
+            } catch (IllegalAccessException | RuntimeException failure) {
+                Logger.printException(() -> "Could not identify my comment", failure);
             }
-        });
+        }
+        if (!hidesLikeCount() && !hidesLikeButton() && !hidesThumbsDown() && !hidesAvatars()
+                && !HELD_ROWS.contains(itemView)) return;
+        hideControlsNow(itemView);
+        if (HELD_ROWS.add(itemView)) {
+            itemView.addOnLayoutChangeListener(
+                    (row, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
+                        if (hideControlsNow(row)) layOutAgain(row);
+                    });
+        }
+        // A binder can still write its native state. Use the current binding on both passes.
+        itemView.post(() -> hideControlsNow(itemView));
     }
 
     /**
@@ -368,7 +394,20 @@ public final class CommentTools {
      * this puts it back before that frame draws, whichever place wrote it. True when one went.
      */
     private static boolean hideControlsNow(View itemView) {
-        boolean hid = hidesLikeCount() && hideControl(commentControl(itemView, LIKE_COUNT_IDS));
+        boolean hid = false;
+        View count = commentControl(itemView, LIKE_COUNT_IDS);
+        if (count != null) {
+            if (hidesLikeCount() && !OWN_COUNT_ROWS.contains(itemView)) {
+                if (count.getVisibility() != View.GONE) HIDDEN_COUNTS.put(count, count.getVisibility());
+                hid = hideControl(count);
+            } else {
+                Integer original = HIDDEN_COUNTS.remove(count);
+                if (original != null && count.getVisibility() == View.GONE) {
+                    count.setVisibility(original);
+                    hid = true;
+                }
+            }
+        }
         hid = (hidesLikeButton() && hideControl(commentControl(itemView, LIKE_BUTTON_IDS))) || hid;
         hid = (hidesAvatars() && hideControl(commentControl(itemView, AVATAR_IDS))) || hid;
         return (hidesThumbsDown() && hideControl(commentControl(itemView, DISLIKE_BUTTON_IDS))) || hid;
@@ -425,10 +464,7 @@ public final class CommentTools {
         // and this is the only callback that says so.
         app.morphe.extension.tiktok.playback.PausePlayback.onCommentCellBound(itemView);
         CommentLikeTouchTarget.onCellBound(itemView);
-        // Here as well as in the posted pass: the picture changes the row's height, so it goes
-        // before the row's first layout instead of a frame after it.
-        if (hidesAvatars()) hideControl(commentControl(itemView, AVATAR_IDS));
-        hideRowControls(itemView);
+        hideRowControls(itemView, manager);
         if (AnimatedText.offered(Settings.ANIMATED_TEXT_COMMENTS)) animateCommentText(itemView, manager);
 
         boolean block = Settings.BLOCK_FROM_COMMENT.get();
@@ -446,10 +482,12 @@ public final class CommentTools {
         }
         boolean links = Settings.COMMENT_LINKS.get();
         boolean fold = CommentFold.enabled();
+        boolean emoji = BracketEmoji.watches(itemView);
         // The keyword filter judges a comment TikTok shows translated at its bind, and a cell it
         // collapsed gets its size back on a bind once the filter is off.
-        boolean judging = TranslatedCommentFilter.active() || TranslatedCommentFilter.anyCollapsed();
-        if (!block && !links && !fold && !CommentSearch.enabled() && !judging) {
+        boolean judging = TranslatedCommentFilter.active() || TranslatedCommentFilter.anyCollapsed()
+                || StickerFilter.watches(itemView);
+        if (!block && !links && !fold && !emoji && !CommentSearch.enabled() && !judging) {
             CommentSearch.onCellBound(itemView, null);
             return;
         }
@@ -467,9 +505,10 @@ public final class CommentTools {
             // the cell is being bound, and a link cannot be placed on a line that has no
             // width yet. Links go first: the fold no longer carries the whole comment, so
             // Comment links would not find it, and "more" brings the links back with the rest.
-            if (links || fold) {
+            if (links || fold || emoji) {
                 itemView.post(() -> {
                     if (links) CommentLinks.apply(itemView, comment);
+                    if (emoji) BracketEmoji.apply(itemView, comment);
                     if (fold) CommentFold.apply(itemView, comment);
                 });
             }
@@ -506,7 +545,8 @@ public final class CommentTools {
         boolean spam = Settings.HIDE_SPAM_COMMENTS.get();
         boolean polls = Settings.HIDE_COMMENT_POLLS.get();
         boolean previews = Settings.HIDE_COMMENT_REPLY_PREVIEWS.get();
-        if ((!byWord && !media && !voice && !spam && !polls && !previews) || commentItemList == null) {
+        boolean stickers = StickerFilter.active();
+        if ((!byWord && !media && !voice && !spam && !polls && !previews && !stickers) || commentItemList == null) {
             return;
         }
 
@@ -517,7 +557,7 @@ public final class CommentTools {
             if (previews) {
                 clearReplyPreviews(commentItemList);
             }
-            if (!byWord && !media && !voice && !spam) {
+            if (!byWord && !media && !voice && !spam && !stickers) {
                 return;
             }
 
@@ -526,7 +566,7 @@ public final class CommentTools {
                             Settings.COMMENT_BLOCKED_KEYWORDS.get())
                     : List.of();
             List<String> users = byWord ? entries(Settings.COMMENT_BLOCKED_USERS.get()) : List.of();
-            if (keywords.isEmpty() && users.isEmpty() && !media && !voice && !spam) {
+            if (keywords.isEmpty() && users.isEmpty() && !media && !voice && !spam && !stickers) {
                 return;
             }
 
@@ -537,7 +577,7 @@ public final class CommentTools {
 
             // Looked up once for the page, not once per comment: two reflective calls into
             // TikTok's account service.
-            String self = media || voice || spam ? signedInUserId() : null;
+            String self = media || voice || spam || stickers ? signedInUserId() : null;
 
             int removed = filterComments((List<?>) itemsObject, keywords, users, media, voice, spam, self);
             if (removed > 0) {
@@ -952,10 +992,9 @@ public final class CommentTools {
     private static void drawBlockGlyph(View cell, View icon, boolean blocked) {
         if (!(icon instanceof ImageView)) return;
         ImageView image = (ImageView) icon;
-        if (!(image.getDrawable() instanceof BlockGlyphDrawable)) {
-            image.setImageDrawable(new BlockGlyphDrawable(
-                    glyphColour(cell, image.getContext()), SettingsUi.dp(image.getContext(), 2)));
-        }
+        // Re-read the bound row's colours. The icon may still belong to the previous comment.
+        image.setImageDrawable(new BlockGlyphDrawable(
+                glyphColour(cell, image.getContext()), SettingsUi.dp(image.getContext(), 2)));
         if (blocked) {
             image.setColorFilter(BLOCKED_TINT, PorterDuff.Mode.SRC_IN);
         } else {
@@ -993,6 +1032,7 @@ public final class CommentTools {
             if (view instanceof android.widget.TextView) {
                 android.widget.TextView text = (android.widget.TextView) view;
                 if (text.getText() != null && text.getText().length() > 0) {
+                    if (CommenterDetails.isBoundTime(text)) return text.getCurrentTextColor();
                     Integer colour = text.getCurrentTextColor();
                     Integer seen = counts.get(colour);
                     counts.put(colour, seen == null ? 1 : seen + 1);
@@ -1002,12 +1042,21 @@ public final class CommentTools {
                 for (int i = 0; i < group.getChildCount(); i++) pending.add(group.getChildAt(i));
             }
         }
+        // A short comment can have as much primary text as metadata, and a reply or
+        // translation can add more. Prefer the neutral secondary text over either.
         Integer best = null;
         int bestCount = 0;
+        boolean hasSecondary = false;
         for (java.util.Map.Entry<Integer, Integer> entry : counts.entrySet()) {
-            if (entry.getValue() > bestCount) {
-                best = entry.getKey();
+            int colour = entry.getKey();
+            int high = Math.max(Color.red(colour), Math.max(Color.green(colour), Color.blue(colour)));
+            int low = Math.min(Color.red(colour), Math.min(Color.green(colour), Color.blue(colour)));
+            boolean secondary = high - low <= 24 && (low > 60 && high < 200
+                    || Color.alpha(colour) >= 96 && Color.alpha(colour) < 200);
+            if (secondary != hasSecondary ? secondary : entry.getValue() > bestCount) {
+                best = colour;
                 bestCount = entry.getValue();
+                hasSecondary = secondary;
             }
         }
         return best;
@@ -1205,7 +1254,7 @@ public final class CommentTools {
         // Your own stickers and images stay. Hiding comments with pictures is about what other
         // people post, and having your own disappear from a thread you are in reads as the
         // comment having failed to send. The same goes for your own voice comments.
-        if (media && hasMedia(comment) && !isOwnComment(comment, self)) {
+        if (((media && hasMedia(comment)) || StickerFilter.matches(comment)) && !isOwnComment(comment, self)) {
             return true;
         }
         if (voice && hasVoice(comment) && !isOwnComment(comment, self)) {
@@ -1259,7 +1308,7 @@ public final class CommentTools {
      * <p>Answers false when nobody is signed in, when the account service is not reachable, or
      * when either side has no id, so a comment is only ever kept by a positive match.
      */
-    private static boolean isOwnComment(Object comment, String self) {
+    static boolean isOwnComment(Object comment, String self) {
         if (self == null || self.isEmpty()) {
             return false;
         }
@@ -1281,7 +1330,7 @@ public final class CommentTools {
      * <p>Both ids are worth having: a comment carries the plain uid and the sec uid, and which
      * of them is filled in varies by where the list came from.
      */
-    private static String signedInUserId() {
+    static String signedInUserId() {
         if (signedInUserIdForTests != null) {
             return signedInUserIdForTests.isEmpty() ? null : signedInUserIdForTests;
         }

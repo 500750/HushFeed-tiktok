@@ -16,6 +16,8 @@ import app.morphe.extension.tiktok.blockauthor.CurrentVideoAuthor;
 import app.morphe.extension.tiktok.blockauthor.Reflect;
 import app.morphe.extension.tiktok.download.ExternalDownloader;
 import app.morphe.extension.tiktok.download.OriginalPhotos;
+import app.morphe.extension.tiktok.ghostmode.LiveUnseen;
+import app.morphe.extension.tiktok.navigation.ProfileTabWatchHistory;
 import app.morphe.extension.tiktok.playback.PictureInPicture;
 import app.morphe.extension.tiktok.privacy.HostFollow;
 import app.morphe.extension.tiktok.settings.L10n;
@@ -67,6 +69,11 @@ final class LiveWindowMenu {
     static final int MUTE = 13;
     /** Follow the room's host, who the reader doesn't follow yet (#413, #554). */
     static final int FOLLOW = 14;
+    static final int MESSAGE = 15;
+    static final int COPY_ROOM = 16;
+    static final int START_LOG = 17;
+    static final int SAVE_LOG = 18;
+    static final int DISCARD_LOG = 19;
 
     /** The hosts followed from this menu since TikTok started, by id: the room's own model still says no. */
     private static final Set<String> FOLLOWED = Collections.synchronizedSet(new HashSet<>());
@@ -152,18 +159,22 @@ final class LiveWindowMenu {
      * stays there once another quality is picked, in a room that played on Auto or whose quality
      * list offers it, and a tap goes back to it (#554). Then Record (only while the room
      * can be recorded from its stream), Mute or Unmute (only while the player says whether its
-     * sound is off), Follow (only for a host you don't follow, see {@link #followable}), Copy
+     * sound is off), Follow (only for a host you don't follow, see {@link #followable}), Message, Copy
      * username and Share (only when the room's host is
      * known), Previous LIVE while the window's buttons left it to the menu, and last the
      * recording quality, the setting's own choices with the saved one marked.
      */
     static List<Row> rows(Object room, int state, boolean canSwitch, String playing) {
+        return rows(room, state, canSwitch, playing, null);
+    }
+
+    static List<Row> rows(Object room, int state, boolean canSwitch, String playing, Object page) {
         List<Row> rows = new ArrayList<>();
         if (room == null) return rows;
         // While a recording runs, Stop leads (#413): the menu keeps the window's middle then.
         boolean recording = state == LivePipRecord.STOP || state == LivePipRecord.SAVING;
         if (recording) rows.add(recordRow(state));
-        List<String[]> qualities = canSwitch ? qualities(room) : new ArrayList<>();
+        List<String[]> qualities = canSwitch ? qualities(room, page) : new ArrayList<>();
         if (!qualities.isEmpty()) {
             rows.add(new Row(HEADER, L10n.t("Stream quality"), null, null, false, false));
             boolean onAuto = isAuto(playing);
@@ -185,13 +196,26 @@ final class LiveWindowMenu {
         if (muted != null) {
             rows.add(new Row(MUTE, muted ? L10n.t("Unmute") : L10n.t("Mute"), null, null, false, true));
         }
-        if (followable(room)) rows.add(new Row(FOLLOW, L10n.t("Follow"), null, null, false, true));
+        String key = LiveRecordChip.roomKey(room);
+        boolean unseen = LiveUnseen.unbuilt(key);
+        if (unseen) {
+            if (!Settings.HIDE_LIVE_ROOM_ID.get()) {
+                rows.add(new Row(COPY_ROOM, L10n.t("Copy"), L10n.t("LIVE room ID"), key, false, true));
+            }
+        } else {
+            if (followable(room)) rows.add(new Row(FOLLOW, L10n.t("Follow"), null, null, false, true));
+            String recipient = messageRecipient(room);
+            if (recipient != null) rows.add(new Row(MESSAGE, L10n.t("Message"), null, recipient, false, true));
+        }
         String username = LivePipRecord.hostUsername(room);
         if (username != null && !username.isEmpty()) {
             rows.add(new Row(COPY, L10n.t("Copy username"), "@" + username, username, false, true));
         }
         String link = LivePipRecord.liveLink(room);
         if (link != null) rows.add(new Row(SHARE, L10n.t("Share"), null, link, false, true));
+        if (unseen) {
+            rows.add(new Row(HEADER, L10n.t("Chat is off while you watch unseen."), null, null, false, false));
+        }
         if (LivePipRecord.menuHasPrevious()) {
             rows.add(new Row(LIVE_PREVIOUS, L10n.t("Previous LIVE"), null, null, false,
                     LivePipRecord.previousEnabled()));
@@ -212,10 +236,15 @@ final class LiveWindowMenu {
      * but Previous LIVE, which moves the window's own room.
      */
     static List<Row> screenRows(Object room, int state, boolean canSwitch, String playing) {
+        return screenRows(room, state, canSwitch, playing, null);
+    }
+
+    static List<Row> screenRows(Object room, int state, boolean canSwitch, String playing, Object page) {
         List<Row> rows = new ArrayList<>();
-        for (Row row : rows(room, state, canSwitch, playing)) {
+        for (Row row : rows(room, state, canSwitch, playing, page)) {
             if (row.kind != LIVE_PREVIOUS) rows.add(row);
         }
+        LiveChatLog.menu(rows, LiveRecordChip.roomKey(room));
         return rows;
     }
 
@@ -308,8 +337,12 @@ final class LiveWindowMenu {
      * that switch is on and the stream has it, as in TikTok's picker.
      */
     static List<String[]> qualities(Object room) {
+        return qualities(room, null);
+    }
+
+    static List<String[]> qualities(Object room, Object page) {
         List<String[]> qualities = new ArrayList<>();
-        String data = LiveRoomStream.streamData(room);
+        String data = LiveRoomStream.pageStreamData(page, room);
         Set<String> seen = new HashSet<>();
         Object options = read(room, "streamUrl", "liveCoreSDKData", "pullData", "options");
         Object list = Reflect.readField(options, "qualityList");
@@ -591,7 +624,13 @@ final class LiveWindowMenu {
     /** What a tap on {@code row} does. Headings and a dimmed row do nothing. */
     static void act(Context context, Object room, Row row) {
         if (row == null || !row.enabled) return;
+        if ((row.kind == FOLLOW || row.kind == MESSAGE) && LiveUnseen.unbuilt(LiveRecordChip.roomKey(room))) return;
         switch (row.kind) {
+            case START_LOG:
+            case SAVE_LOG:
+            case DISCARD_LOG:
+                LiveChatLog.act(context, room, row);
+                break;
             case QUALITY:
                 switchQuality(room, row.value, row.label);
                 break;
@@ -604,6 +643,22 @@ final class LiveWindowMenu {
                 break;
             case FOLLOW:
                 follow(room);
+                break;
+            case MESSAGE:
+                if (row.value != null && row.value.equals(messageRecipient(room))) {
+                    try {
+                        ProfileTabWatchHistory.openRoute(context, "aweme://chat/message?uid=" + row.value);
+                        break;
+                    } catch (ReflectiveOperationException | RuntimeException | LinkageError failure) {
+                        Logger.printInfo(() -> "LIVE menu: TikTok could not open the chat");
+                    }
+                }
+                Utils.showToastShort(L10n.f("%1$s (%2$s)", L10n.t("Message"), L10n.t("Unavailable")));
+                break;
+            case COPY_ROOM:
+                if (!Settings.HIDE_LIVE_ROOM_ID.get() && row.value != null && row.value.equals(LiveRecordChip.roomKey(room))) {
+                    LiveRoomInfo.copyRoom(context, row.value);
+                }
                 break;
             case COPY:
                 copy(context, row.value);
@@ -674,8 +729,16 @@ final class LiveWindowMenu {
         return canFollow != null ? canFollow : HostFollow.available();
     }
 
+    /** A private chat uses the host's user id. Opening it doesn't enter the LIVE or send anything. */
+    private static String messageRecipient(Object room) {
+        String[] ids = hostIds(room == null ? null : Reflect.readField(room, "owner"));
+        if (ids == null || !ids[0].matches("[1-9][0-9]{0,19}")) return null;
+        String viewer = SignedInUser.id();
+        return viewer == null || viewer.equals(ids[0]) ? null : ids[0];
+    }
+
     /** The host's id and secure id (null when the model has none), or null when it names no id. */
-    private static String[] hostIds(Object owner) {
+    static String[] hostIds(Object owner) {
         if (owner == null) return null;
         Object idStr = Reflect.readField(owner, "idStr");
         String uid = idStr instanceof String && !((String) idStr).isEmpty() ? (String) idStr : null;

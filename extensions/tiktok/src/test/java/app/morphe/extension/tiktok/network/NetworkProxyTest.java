@@ -107,6 +107,7 @@ public class NetworkProxyTest {
         SettingsStatus.simSpoofEnabled = simSpoof;
         SettingsStatus.regionSpoofEnabled = regionSpoof;
         Settings.NETWORK_PROXY.resetToDefault();
+        Settings.DISABLE_QUIC.resetToDefault();
         for (StringSetting field : fields()) field.resetToDefault();
         NetworkProxy.resetForTests();
     }
@@ -122,6 +123,51 @@ public class NetworkProxyTest {
             assertEquals(field.key + " starts empty", field == Settings.NETWORK_PROXY_TYPE ? "http" : "",
                     field.defaultValue);
         }
+    }
+
+    @Test public void disablingQuicLeavesTheProxyOffAndOnlyChangesQuicChoices() {
+        assertFalse(Settings.DISABLE_QUIC.defaultValue);
+        assertTrue(Settings.DISABLE_QUIC.rebootApp);
+        assertStockTransports();
+        Settings.DISABLE_QUIC.save(true);
+        assertTrue(NetworkProxy.disableQuic());
+        assertFalse(NetworkProxy.allowQuic(1));
+        assertFalse(NetworkProxy.allowQuic(0));
+        assertEquals(0, NetworkProxy.quicLoader(7));
+        assertEquals("tls", NetworkProxy.liveProtocol("h2q"));
+        for (String protocol : new String[] {null, "", "tls", "tcp", "h2", "rtmp", "h2q-extra"}) {
+            assertSame(protocol, NetworkProxy.liveProtocol(protocol));
+        }
+        assertNull(NetworkProxy.configured());
+        assertSame("", NetworkProxy.ttnetConfig(""));
+        assertSame(originalSelector, ProxySelector.getDefault());
+
+        Settings.DISABLE_QUIC.save(false);
+        assertStockTransports();
+    }
+
+    @Test public void quicStaysStockWhenPausedMissingOrTooEarly() {
+        Settings.DISABLE_QUIC.save(true);
+        setPaused(true);
+        assertStockTransports();
+        setPaused(false);
+        SettingsStatus.networkProxyEnabled = false;
+        assertStockTransports();
+        SettingsStatus.networkProxyEnabled = true;
+        Utils.setContext(null);
+        try {
+            assertStockTransports();
+        } finally {
+            Utils.setContext(context);
+        }
+    }
+
+    private static void assertStockTransports() {
+        assertFalse(NetworkProxy.disableQuic());
+        assertTrue(NetworkProxy.allowQuic(1));
+        assertFalse(NetworkProxy.allowQuic(0));
+        assertEquals(7, NetworkProxy.quicLoader(7));
+        assertSame("h2q", NetworkProxy.liveProtocol("h2q"));
     }
 
     @Test public void theUserNameAndPasswordStayOutOfBackups() {
@@ -268,6 +314,8 @@ public class NetworkProxyTest {
 
     @Test public void onAConfigKeepsEverythingElseInIt() throws Exception {
         turnOn("socks5", "10.0.0.2", "1080", "", "");
+        Settings.DISABLE_QUIC.save(true);
+        assertFalse(NetworkProxy.allowQuic(1));
         JSONObject handed = new JSONObject(NetworkProxy.ttnetConfig(
                 "{\"boe_proxy_enabled\":false,\"ttnet_proxy\":\"http=old:1;https=old:1\",\"other\":\"x\"}"));
         assertEquals("socks5://10.0.0.2:1080", handed.getString("ttnet_proxy"));
@@ -505,6 +553,44 @@ public class NetworkProxyTest {
         assertEquals("the check ran again", 2, checks[0]);
         assertEquals(1, ShadowToast.shownToastCount());
         assertTrue(ShadowToast.getTextOfLatestToast(), ShadowToast.getTextOfLatestToast().contains("127.0.0.1:" + port));
+    }
+
+    /**
+     * OkHttp reports failed connections on its own threads, often several at the same moment.
+     * Each read the time of the last check before any of them wrote it, so one outage could set
+     * off a probe thread per failure.
+     */
+    @Test public void failuresOnManyThreadsAtOnceStartOneCheck() throws Exception {
+        NetworkProxy.Config config = NetworkProxy.parse("socks5", "127.0.0.1", "1080", "", "");
+        NetworkProxy.Selector selector = new NetworkProxy.Selector(config, config, null);
+        URI uri = new URI("https://log16-normal.example.test/");
+        InetSocketAddress address = InetSocketAddress.createUnresolved("127.0.0.1", 1080);
+        int threads = 8;
+        for (int round = 0; round < 40; round++) {
+            NetworkProxy.resetForTests();
+            java.util.concurrent.atomic.AtomicInteger checks = new java.util.concurrent.atomic.AtomicInteger();
+            NetworkProxy.checker = task -> checks.incrementAndGet();
+            java.util.concurrent.CountDownLatch ready = new java.util.concurrent.CountDownLatch(threads);
+            java.util.concurrent.CountDownLatch go = new java.util.concurrent.CountDownLatch(1);
+            java.util.concurrent.CountDownLatch done = new java.util.concurrent.CountDownLatch(threads);
+            for (int thread = 0; thread < threads; thread++) {
+                new Thread(() -> {
+                    try {
+                        ready.countDown();
+                        go.await();
+                        selector.connectFailed(uri, address, new IOException());
+                    } catch (InterruptedException stopped) {
+                        Thread.currentThread().interrupt();
+                    } finally {
+                        done.countDown();
+                    }
+                }).start();
+            }
+            ready.await();
+            go.countDown();
+            assertTrue("the burst finished", done.await(10, java.util.concurrent.TimeUnit.SECONDS));
+            assertEquals("round " + round + ": one burst, one check", 1, checks.get());
+        }
     }
 
     @Test public void aFailureSomewhereElseIsntAboutTheProxy() throws Exception {
@@ -836,7 +922,8 @@ public class NetworkProxyTest {
             List<String> keys = new ArrayList<>();
             collectKeys(screen, keys);
             assertEquals(java.util.Arrays.asList("network_proxy", "network_proxy_type", "network_proxy_host",
-                    "network_proxy_port", "network_proxy_user", "network_proxy_password"), keys);
+                    "network_proxy_port", "network_proxy_user", "network_proxy_password", "disable_quic"), keys);
+            assertTrue(screen.findPreference("disable_quic").isEnabled());
         } finally {
             Utils.setContext(context);
         }

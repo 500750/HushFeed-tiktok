@@ -55,7 +55,7 @@ public final class ProfileTabWatchHistory {
      * longer have its stylesheet. The address isn't in the app's code, TikTok's servers hand it to
      * the chip, so this is the one the chip was handed.
      */
-    static final String WATCH_HISTORY_URI = "snssdk1233://webview?url=https%3A%2F%2Finapp.tiktokv.com"
+    public static final String WATCH_HISTORY_URI = "snssdk1233://webview?url=https%3A%2F%2Finapp.tiktokv.com"
             + "%2Ftpp%2Finapp%2Fpns_product_activity_center%2Fac%2Fwatch_history.html"
             + "%3Fenable_biometrics%3Dtrue%26biometrics_prompt%3D1%26enter_from%3Dsetting_panel"
             + "%26_pia_%3D1%26bdhm_bid%3Dtiktok_privacy_product_hybrid_ac%26hide_nav_bar%3D1"
@@ -154,7 +154,7 @@ public final class ProfileTabWatchHistory {
     }
 
     /** Opens [address] through TikTok's router, the way its own rows open their pages. */
-    static void openRoute(Context context, String address) throws ReflectiveOperationException {
+    public static void openRoute(Context context, String address) throws ReflectiveOperationException {
         Class<?> router = Class.forName(ROUTER_CLASS, true, ProfileTabWatchHistory.class.getClassLoader());
         Object route = router.getMethod("buildRoute", Context.class, String.class)
                 .invoke(null, context, address);

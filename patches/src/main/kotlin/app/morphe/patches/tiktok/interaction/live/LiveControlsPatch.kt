@@ -13,7 +13,7 @@ import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
-import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
+import app.morphe.util.replaceInstruction
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patches.tiktok.misc.settings.configurableBytecodePatch as bytecodePatch
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
@@ -22,6 +22,7 @@ import app.morphe.patches.shared.compat.AppCompatibilities
 import app.morphe.patches.tiktok.interaction.sharesheet.SHARE_LIVE_BUTTONS
 import app.morphe.patches.tiktok.interaction.sharesheet.SHARE_LIVE_QUALITY
 import app.morphe.patches.tiktok.interaction.sharesheet.addOwnedShareAction
+import app.morphe.patches.tiktok.interaction.exactcounts.supporterScoresPatch
 import app.morphe.patches.tiktok.interaction.sharesheet.ownedShareActionsPatch
 import app.morphe.patches.tiktok.misc.extension.sharedExtensionPatch
 import app.morphe.patches.tiktok.misc.optimizer.isBranchTarget
@@ -31,7 +32,10 @@ import app.morphe.patches.tiktok.misc.theme.AMOLED_THEME_EXTENSION
 import app.morphe.patches.tiktok.misc.theme.declaredVersions
 import app.morphe.patches.tiktok.shared.guardAtEntry
 import app.morphe.patches.tiktok.shared.requireLocals
+import app.morphe.patches.tiktok.shared.parameterInvoke
+import app.morphe.patches.tiktok.shared.requireLowRegisters
 import app.morphe.util.ControlFlow
+import app.morphe.util.RegisterLiveness
 import app.morphe.util.addInstruction
 import app.morphe.util.addInstructions
 import app.morphe.util.addInstructionsAtControlFlowLabel
@@ -240,7 +244,7 @@ internal const val LIVE_PREVIEW_HIGHLIGHT_KEY = "live_preview_highlight_enable"
 /**
  * Whether a feed LIVE preview plays its highlight (#625): a clip TikTok's server picked from
  * earlier in the stream (LiveRoomStruct.aiLivePreviewHighlight), played with TikTok's highlight
- * label over it until the preview is opened. X.0IgZ.LIZLLL on 48.2.3, a static that takes the
+ * label over it until the preview is opened. X.0INQ.LIZLLL on 48.3.2, a static that takes the
  * preview's room and answers Pair(play, reasons). Its first check reads the
  * live_preview_highlight_enable experiment and adds "ab_miss" when that's off. The preview's
  * holder (bind and view model) copies the answer into its session item, which the highlight
@@ -414,12 +418,14 @@ internal object LivePublicScreenLoadFingerprint : Fingerprint(
 
 /** Hands the chat's own view, not the container getView falls back to, to the extension as it loads (#525). */
 internal fun MutableMethod.hookLiveChatLoad() {
-    requireLocals("LIVE controls", 1)
+    requireLocals("LIVE controls", 2)
+    requireLowRegisters("LIVE controls")
     addInstructions(
         0,
         """
             iget-object v0, p0, $LIVE_WIDGET->contentView:Landroid/view/View;
-            invoke-static {v0}, Lapp/morphe/extension/tiktok/live/LiveChat;->onLoad(Landroid/view/View;)V
+            iget-object v1, p0, Lcom/bytedance/ies/sdk/widgets/LiveWidget;->dataChannel:$DATA_CHANNEL
+            invoke-static {v0, v1}, Lapp/morphe/extension/tiktok/live/LiveChat;->onLoad(Landroid/view/View;Ljava/lang/Object;)V
         """,
     )
 }
@@ -457,21 +463,21 @@ internal fun hookFullScreenAttach(method: MutableMethod) = method.apply {
 }
 
 /**
- * LIVE's per-room controller (X.0MCy on 48.0.2, whose obfuscated name moves every build), found by
- * its constructor. It owns the actual clear state, including swipe gestures, and that constructor
- * may restore Clear screen before the room page has resumed.
+ * LIVE's per-room controller can restore Clear screen before the room page resumes.
+ * Since 48.3.2 its constructor takes the channel, saved state and widget manager alone.
+ * It applies the saved state through the same method used for swipe gestures.
  */
 internal object LiveClearScreenControllerFingerprint : Fingerprint(
     name = "<init>",
     returnType = "V",
     parameters = listOf(
-        "Landroidx/fragment/app/Fragment;",
         "Lcom/bytedance/ies/sdk/datachannel/DataChannel;",
-        "Landroid/view/View;",
-        "Lcom/bytedance/ies/sdk/widgets/LayeredElementManager;",
         "L",
         "Lcom/bytedance/ies/sdk/widgets/RecyclableWidgetManager;",
     ),
+    custom = { _, controller ->
+        controller.fields.any { it.type == LIVE_ROOM_TYPE } && controller.methods.count(::liveClearStateChange) == 1
+    },
 )
 
 /** The controller sets its own state here, regardless of how Clear screen was triggered: (Z, source, Z, Z, Z). */
@@ -611,26 +617,28 @@ internal const val LIVE_STREAM_URL = "Lcom/bytedance/android/livesdkapi/depend/m
 internal const val AUDIO_SWITCH_REFUSED = "not support switch to audio, streamFormat: "
 
 /**
- * The LIVE player's resolution switch (X.0Jg4.LJJJJZ on 48.0.2, called from its message loop). A switch to "ao", a room's sound on its own,
+ * The LIVE player's resolution switch now returns success from VideoLiveManager itself.
+ * A switch to "ao", a room's sound on its own,
  * goes through there only while the server's EnableOnlyAudioInAoRes flag is on, and logs
  * [AUDIO_SWITCH_REFUSED] otherwise (#265).
  */
 internal object LiveAudioSwitchGateFingerprint : Fingerprint(
-    returnType = "V",
+    definingClass = VIDEO_LIVE_MANAGER,
+    returnType = "Z",
     parameters = listOf("Ljava/lang/String;"),
     strings = listOf(AUDIO_SWITCH_REFUSED),
 )
 
-/**
- * Whether the player is on a room's sound alone (LLJJJJLIIL on 47.9.3), which adds
- * only_audio=1 to the room's address so the picture stops downloading. It checks the same flag.
- */
-internal object LiveAudioUrlGateFingerprint : Fingerprint(
-    definingClass = VIDEO_LIVE_MANAGER,
-    returnType = "Z",
-    parameters = listOf(),
-    strings = listOf("ao"),
-)
+/** Both the direct FLV/CMAF path and the resolved stream URL check the same "ao" flag. */
+internal fun <M : Method> audioUrlChecks(methods: Iterable<M>, flag: FieldReference): List<M> =
+    methods.filter { method ->
+        val code = method.implementation?.instructions ?: return@filter false
+        method.parameterTypes.isEmpty() && method.returnType == "Z" &&
+            code.any { ((it as? ReferenceInstruction)?.reference as? StringReference)?.string == "ao" } &&
+            code.any {
+                it.opcode == Opcode.IGET && (it as ReferenceInstruction).reference == flag
+            }
+    }
 
 /**
  * Every return-object in [method], last first, with the register it returns. A return that
@@ -1523,7 +1531,7 @@ private const val COLOR_SPAN = "Landroid/text/style/ForegroundColorSpan;"
 /**
  * The profile card's bio being shown (HeaderCell.LJIJJLI on 47.4.3, #159). A translated bio ends
  * in a "See original" link. Its ForegroundColorSpan gets the right color from the card's theme,
- * but the link also carries a replacement span (X.0bh9), which Android draws without color spans,
+ * but the link also carries a replacement span (X.0LrZ), which Android draws without color spans,
  * in the view's own text color: the light theme's dark one, on the dark card.
  */
 internal object LiveProfileBioFingerprint : Fingerprint(
@@ -2277,8 +2285,10 @@ internal fun hookLiveColorTheme(colorTheme: MutableMethod, bridge: MutableMethod
     } ?: 0
     if (styles == 0) throw PatchException("LIVE controls: TikTok's LIVE color theme applies no style")
     val call = "${colorTheme.definingClass}->${colorTheme.name}(Landroid/content/Context;Z)V"
-    colorTheme.addInstructions(0, "invoke-static {p0, p1}, $PANEL_THEME->liveColorTheme(Landroid/content/Context;Z)V")
-    bridge.addInstructions(0, "invoke-static {p0, p1}, $call")
+    val hostCall = colorTheme.parameterInvoke("invoke-static", 0, 1)
+    val bridgeCall = bridge.parameterInvoke("invoke-static", 0, 1)
+    colorTheme.addInstructions(0, "$hostCall, $PANEL_THEME->liveColorTheme(Landroid/content/Context;Z)V")
+    bridge.addInstructions(0, "$bridgeCall, $call")
 }
 
 /**
@@ -2315,7 +2325,7 @@ internal fun hookRoomStyles(method: MutableMethod): Int {
 
 /**
  * The static `(Context)V` helpers the room's [setTheme] hands the room itself to. 48.2.1 moved two
- * of the room's six color scheme styles out of setTheme into one, X.04Xw.LIZ(Context), which
+ * of the room's six color scheme styles out of setTheme into one, X.052E.LIZ(Context), which
  * applies them to the room's own theme, so its styles go through [hookRoomStyles] too. The
  * extension applies a style to any other theme exactly as TikTok would, so another caller of a
  * helper sees no change.
@@ -2786,7 +2796,7 @@ internal data class ViewerCountSite(
 
 /**
  * Every call in [widget] to a static (J)Ljava/lang/String; helper that isn't the JDK's, or only
- * those to [formatter] when given. That helper is the "K+", "M+" and "B+" abbreviator (X.0Rrb.LIZJ
+ * those to [formatter] when given. That helper is the "K+", "M+" and "B+" abbreviator (X.0LE4.LIZJ
  * on 47.0.3, X.0LDD on 47.1.3, X.0LDH on 47.1.4), renamed per build, so the shape is matched, not
  * the name. Throws if any such call has a shape the hook can't take: a site the patch skipped would
  * keep showing the rounded count with nothing to say so.
@@ -2863,7 +2873,7 @@ val liveControlsPatch = bytecodePatch(
         "and can add a Record button to a LIVE room that saves what you watch from when you tap it.",
 ) {
     category("Playback")
-    dependsOn(settingsPatch, sharedExtensionPatch, ownedShareActionsPatch, screenRecordManifestPatch)
+    dependsOn(settingsPatch, sharedExtensionPatch, ownedShareActionsPatch, screenRecordManifestPatch, supporterScoresPatch)
     compatibleWith(*AppCompatibilities.tiktok())
 
     execute {
@@ -2930,6 +2940,8 @@ val liveControlsPatch = bytecodePatch(
         classDefForEach { if (it.superclass == LIVE_PUBLIC_SCREEN) chats += it }
         val ownLoads = liveChatLoadsSkippingTheBase(chats, chatLoad)
         chatLoad.hookLiveChatLoad()
+        hookLiveChatTranslation()
+        installLivePinch({ classDefBy(it) }) { mutableClassDefBy(it.definingClass).findMutableMethodOf(it) }
         ownLoads.forEach { mutableClassDefBy(it.definingClass).findMutableMethodOf(it).hookLiveChatLoad() }
         // Answers true while its switch is on and the panel's context is in dark mode, so LIVE
         // panels take TikTok's dark LIVE theme in rooms too (#159).
@@ -3122,8 +3134,10 @@ val liveControlsPatch = bytecodePatch(
         hookAudioOnlyPickerRoom(rowsBuilderMethod)
         mutableClassDefBy(AUDIO_ONLY).methods.first { it.name == "pickerMark" }.returnEarly(pickerMark)
         val audioFlag = audioSwitchFlag(LiveAudioSwitchGateFingerprint.method)
+        val audioChecks = audioUrlChecks(mutableClassDefBy(VIDEO_LIVE_MANAGER).methods, audioFlag)
+        if (audioChecks.size != 2) throw PatchException("LIVE controls: expected both audio-only URL checks")
         hookAudioSwitchFlag(LiveAudioSwitchGateFingerprint.method, audioFlag)
-        hookAudioSwitchFlag(LiveAudioUrlGateFingerprint.method, audioFlag)
+        audioChecks.forEach { hookAudioSwitchFlag(it, audioFlag) }
 
         // The room page coming to the front: where the Record button goes and which room it records (#37).
         liveRoomField(classDefByOrNull(LIVE_PLAY_FRAGMENT)
@@ -3245,7 +3259,15 @@ val liveControlsPatch = bytecodePatch(
         val playerStart = LivePlayerStartFingerprint.method
         val playerPickRead = playerStart.readsOf(pick.field).singleOrNull()
             ?: throw PatchException("LIVE controls: expected one quality pick read in ${playerStart.name}")
+        playerStart.requireLowRegisters("LIVE controls")
+        playerStart.requireLocals("LIVE controls", 3)
         val gameRoom = gameRoomStart(playerStart, playerPickRead)
+        val live = RegisterLiveness.of(playerStart).liveInto(gameRoom.end)
+        for (register in 0..2) {
+            if (register in live) {
+                throw PatchException("LIVE controls: game quality would overwrite live v$register in ${playerStart.name}")
+            }
+        }
         val studioSkip = liveStudioSkip(playerStart, gameRoom.end, playerPickRead)
         val studioMode = (playerStart.getInstruction(studioSkip) as OneRegisterInstruction).registerA
         val readers = listOf(startQuality, playerStart).map { reader ->
@@ -3354,7 +3376,7 @@ internal fun MutableMethod.hookViewerCount(site: ViewerCountSite) {
         "invoke-static/range {v${site.result} .. v${site.result}}, $EXTENSION->viewerCountText(Ljava/lang/String;)" +
             "Ljava/lang/String;\nmove-result-object v${site.result}",
     )
-    addInstruction(
+    addInstructionsAtControlFlowLabel(
         site.formatIndex,
         "invoke-static/range {v${site.pairLow} .. v${site.pairLow + 1}}, $EXTENSION->noteViewerCount(J)V",
     )

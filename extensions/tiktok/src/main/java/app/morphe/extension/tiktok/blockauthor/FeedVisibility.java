@@ -44,16 +44,16 @@ import java.util.WeakHashMap;
  * {@link View#isShown} does not check: it reads visibility flags up the tree and nothing else.
  */
 public final class FeedVisibility {
-    private static final String[] HOME_TAB_RESOURCE_NAMES = {"48.2.3:q3z"};
-    private static final String[] INBOX_TAB_RESOURCE_NAMES = {"48.2.3:q40"};
-    private static final String[] PROFILE_TAB_RESOURCE_NAMES = {"48.2.3:q41"};
+    private static final String[] HOME_TAB_RESOURCE_NAMES = {"48.3.2:q7a"};
+    private static final String[] INBOX_TAB_RESOURCE_NAMES = {"48.3.2:q7b"};
+    private static final String[] PROFILE_TAB_RESOURCE_NAMES = {"48.3.2:q7c"};
     /**
      * The bottom Friends tab, the id FriendsTabProtocol loads on every declared build (one before
      * Home's). A build with no such view answers null and the tab is simply not covered.
      */
-    private static final String[] FRIENDS_TAB_RESOURCE_NAMES = {"48.2.3:q3y"};
-    private static final String[] COMMENT_SHEET_RESOURCE_NAMES = {"48.2.3:rbw"};
-    private static final String[] COMMENT_TITLE_RESOURCE_NAMES = {"48.2.3:y4x"};
+    private static final String[] FRIENDS_TAB_RESOURCE_NAMES = {"48.3.2:q7_"};
+    private static final String[] COMMENT_SHEET_RESOURCE_NAMES = {"48.3.2:rf9"};
+    private static final String[] COMMENT_TITLE_RESOURCE_NAMES = {"48.3.2:y9_"};
     // Built once: the sheet check runs on every layout pass of the feed's window.
     private static final String COMMENT_SHEET_DIAGNOSTIC_NAME =
             "sheet (" + joinResourceNames(COMMENT_SHEET_RESOURCE_NAMES) + ")";
@@ -129,7 +129,7 @@ public final class FeedVisibility {
 
     public static void onDetailResume(Object page) {
         detailPage(page).resumed = true;
-        app.morphe.extension.tiktok.playback.PausePlayback.onPlaybackPageChanged();
+        app.morphe.extension.tiktok.playback.PausePlayback.onDetailReturned(page);
     }
 
     public static void onDetailPause(Object page) {
@@ -141,7 +141,8 @@ public final class FeedVisibility {
 
     public static void onDetailVisibility(Object page, boolean visible) {
         detailPage(page).visible = visible;
-        app.morphe.extension.tiktok.playback.PausePlayback.onPlaybackPageChanged();
+        if (visible) app.morphe.extension.tiktok.playback.PausePlayback.onDetailReturned(page);
+        else app.morphe.extension.tiktok.playback.PausePlayback.onPlaybackPageChanged();
     }
 
     public static void onDetailDestroyed(Object page) {
@@ -165,6 +166,17 @@ public final class FeedVisibility {
             if (state.resumed && state.visible && view != null && view.isShown()) return true;
         }
         return false;
+    }
+
+    /** Prefer the viewer over the feed it covers when both still have a creator row. */
+    public static View visibleVideoPage(Activity activity) {
+        if (isStoryVisible(activity)) return storyPagerReference.get();
+        for (PageState state : DETAIL_PAGES.values()) {
+            View view = state.view.get();
+            if (state.resumed && state.visible && view != null && view.isShown()
+                    && activityOf(view) == activity && !isScrolledAway(view)) return view;
+        }
+        return null;
     }
 
     /** The visible native detail fragment, feed pager, or activity before a pager exists. */
@@ -460,6 +472,12 @@ public final class FeedVisibility {
             return false;
         }
         return !isCommentSheetVisible(activity);
+    }
+
+    /** A gesture can take a swipe away from another screen, so require a real video feed. */
+    public static boolean onVideoFeed(Activity activity) {
+        return !isDetailPager(activity) && !isDetailVisible() && !isStoryVisible(activity)
+                && onFeedTab(activity) && feedPagerOnScreen(activity, true);
     }
 
     /** The pager every video feed scrolls in, For You's and Following's alike. */

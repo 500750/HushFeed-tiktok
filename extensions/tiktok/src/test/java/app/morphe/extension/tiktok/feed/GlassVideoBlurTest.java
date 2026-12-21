@@ -48,6 +48,25 @@ public class GlassVideoBlurTest {
     private static final int WIDTH = 1080;
     private static final int HEIGHT = 150;
 
+    @Test public void commentsCanBlurThePostEvenWhenThePictureIsAboveTheSheet() {
+        Rect sheet = new Rect(0, 800, 1080, 2400);
+        Rect player = new Rect(0, 0, 1080, 2400);
+        for (int height : new int[]{1080, 1440, 608}) {
+            assertNull("the bar must still skip the black band",
+                    GlassVideoBlur.sourceRect(sheet, player, 1080, height));
+            Rect sample = GlassVideoBlur.sourceRect(sheet, player, 1080, height, true);
+            assertNotNull("no picture for height " + height, sample);
+            assertTrue(new Rect(0, 0, 1080, height).contains(sample));
+            assertEquals(sheet.width() / (float) sheet.height(), sample.width() / (float) sample.height(), .002f);
+            assertEquals(540, sample.centerX(), 1f);
+        }
+        Rect small = new Rect(200, 0, 880, 760);
+        assertNotNull(GlassVideoBlur.sourceRect(sheet, small, 1080, 1080, true));
+        assertEquals(GlassVideoBlur.sourceRect(sheet, player, 1080, 2400),
+                GlassVideoBlur.sourceRect(sheet, player, 1080, 2400, true));
+        assertNull(GlassVideoBlur.sourceRect(sheet, player, 0, 1080, true));
+    }
+
     /** A video that records what it is asked to read. */
     private static final class Video implements GlassVideoBlur.Source {
         final Rect bounds;
@@ -108,6 +127,37 @@ public class GlassVideoBlurTest {
         Settings.GLASS_VIDEO_BLUR.save(false);
     }
 
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    public void inboxContentUnderTheBarCanBlurWithoutAPlayerSurface() {
+        try (var controller = Robolectric.buildActivity(Activity.class).setup().visible()) {
+            View bar = bar(controller.get());
+            FrameLayout root = (FrameLayout) bar.getParent();
+            View page = new View(controller.get());
+            page.setBackgroundColor(Color.BLUE);
+            root.addView(page, 0);
+            page.layout(0, 0, WIDTH, 2400);
+            Settings.GLASS_VIDEO_BLUR.save(true);
+            Settings.PAGES_UNDER_BOTTOM_BAR.save(true);
+            GlassVideoBlur.finder = view -> null;
+            SeeThroughBottomBar.setBackgroundClear(bar, true, true, true, false, true);
+            SeeThroughBottomBar.GlassBackground glass = (SeeThroughBottomBar.GlassBackground) bar.getBackground();
+            glass.setBounds(0, 0, WIDTH, HEIGHT);
+            Canvas canvas = new Canvas(Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888)) {
+                @Override public boolean isHardwareAccelerated() { return true; }
+                @Override public void drawRenderNode(android.graphics.RenderNode node) {}
+            };
+            Rect pill = new Rect(0, 0, WIDTH, HEIGHT);
+            glass.blur.drawBehind(canvas, bar, pill, 60f);
+            assertFalse(glass.blur.hasFrame());
+            assertNotNull("ordinary Android page views can supply the backdrop", glass.blur.drawnBackdrop());
+            Settings.GLASS_VIDEO_BLUR.save(false);
+            glass.blur.drawBehind(canvas, bar, pill, 60f);
+            assertNull(glass.blur.drawnBackdrop());
+        } finally {
+            Settings.PAGES_UNDER_BOTTOM_BAR.resetToDefault();
+        }
+    }
+
     @Test
     public void theSwitchSitsUnderLiquidGlassAndStartsOff() {
         assertEquals("glass_video_blur", Settings.GLASS_VIDEO_BLUR.key);
@@ -162,6 +212,14 @@ public class GlassVideoBlurTest {
             glass.blur.step(1000);
             assertTrue(glass.blur.hasFrame());
             Video before = video;
+            int[] attempts = {0};
+            View recycled = new View(controller.get()) {
+                @Override public void draw(Canvas canvas) {
+                    if (++attempts[0] == 1) throw new IllegalStateException("previous post was detached");
+                }
+            };
+            Canvas strip = new Canvas(Bitmap.createBitmap(10, 10, Bitmap.Config.ARGB_8888));
+            GlassVideoBlur.drawViewsOnce(strip, List.of(recycled), new android.graphics.Matrix());
 
             Video next = new Video(new Rect(0, 0, WIDTH, 2400));
             next.answer = false;
@@ -171,6 +229,8 @@ public class GlassVideoBlurTest {
             assertFalse("the video before stayed in the pill", glass.blur.hasFrame());
             assertEquals("the video before was read again", 1, before.reads.size());
             assertEquals("the new video wasn't read", 1, next.reads.size());
+            GlassVideoBlur.drawViewsOnce(strip, List.of(recycled), new android.graphics.Matrix());
+            assertEquals("the old post blocked the new caption", 2, attempts[0]);
         }
     }
 
@@ -707,6 +767,46 @@ public class GlassVideoBlurTest {
         @Override public void invalidate() {
             invalidations++;
             super.invalidate();
+        }
+    }
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    public void aFailedLayerCannotDisableTheOtherCaptionsOrTheNextPost() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        int[] calls = {0};
+        View broken = new View(activity) {
+            @Override public void draw(Canvas canvas) {
+                calls[0]++;
+                canvas.translate(350, 0);
+                throw new IllegalStateException("detached while being drawn");
+            }
+        };
+        android.widget.TextView caption = new android.widget.TextView(activity);
+        caption.setText("Caption");
+        caption.setTextSize(24);
+        caption.setTextColor(Color.WHITE);
+        caption.measure(View.MeasureSpec.makeMeasureSpec(320, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(96, View.MeasureSpec.EXACTLY));
+        caption.layout(0, 0, 320, 96);
+        Bitmap pixels = Bitmap.createBitmap(320, 96, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(pixels);
+        Bitmap empty = pixels.copy(Bitmap.Config.ARGB_8888, false);
+        try {
+            int saved = canvas.getSaveCount();
+            GlassVideoBlur.drawViewsOnce(canvas, List.of(broken, caption), new android.graphics.Matrix());
+            assertEquals(saved, canvas.getSaveCount());
+            assertFalse("another layer hid the caption", pixels.sameAs(empty));
+            GlassVideoBlur.drawViewsOnce(canvas, List.of(broken), new android.graphics.Matrix());
+            assertEquals("do not retry every frame", 1, calls[0]);
+            pixels.eraseColor(0);
+            GlassVideoBlur.drawViewsOnce(canvas, List.of(caption), new android.graphics.Matrix());
+            assertFalse("the next post was still missing", pixels.sameAs(empty));
+            org.robolectric.shadows.ShadowSystemClock.advanceBy(
+                    java.time.Duration.ofMillis(GlassVideoBlur.RETRY_MS));
+            GlassVideoBlur.drawViewsOnce(canvas, List.of(broken), new android.graphics.Matrix());
+            assertEquals("a recycled layer can draw again", 2, calls[0]);
+        } finally {
+            GlassVideoBlur.resetCaptureForTests();
         }
     }
 

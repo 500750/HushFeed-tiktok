@@ -52,7 +52,7 @@ final class FakeTikTok {
                 @Query("count") int count, @Query("scene") int scene, @Query("creator_id") String creator);
 
         /**
-         * The profile's Reposts tab's own list request, in 48.2.3's shape: the same path with the
+         * The profile's Reposts tab's own list request, in 48.3.2's shape: the same path with the
          * tab's scene, carrier types and experiment flags, and two parameters without a name.
          */
         @Get("tiktok/v1/upvote/item/list")
@@ -258,6 +258,15 @@ final class FakeTikTok {
             account.log("doGet " + url + " " + query + (addCommonParam ? "" : " without the app's query"));
             if (account.dropping.getAsBoolean()) return new Call(null, Account.dropped());
             if ("/aweme/v1/notice/multi/".equals(url)) return new Call(new RenamedResponse(account.noticeList(query)));
+            if ("/tiktok/notice/system_notice_box/v1/".equals(url)) {
+                try {
+                    org.json.JSONObject group = new org.json.JSONObject(query.get("group"));
+                    account.systemGets.add(group);
+                    return new Call(new RenamedResponse(account.systemPages.get(group.optString("cursor", ""))));
+                } catch (org.json.JSONException failure) {
+                    throw new AssertionError(failure);
+                }
+            }
             return new Call(new RenamedResponse(account.commentHistory(url, query)));
         }
 
@@ -378,7 +387,7 @@ final class FakeTikTok {
         }
     }
 
-    /** The upvote_scene 48.2.3's Reposts tab sends on your own profile (its MY_UPVOTE_TAB). */
+    /** The upvote_scene 48.3.2's Reposts tab sends on your own profile (its MY_UPVOTE_TAB). */
     static final int OWN_REPOSTS_TAB = 201;
 
     /** The reposts list body. */
@@ -455,6 +464,9 @@ final class FakeTikTok {
         final List<String> comments = new ArrayList<>();
         /** Your Activity page's notifications, newest first, each made a minute before the one above. */
         final List<String> notices = new ArrayList<>();
+        final Map<String, String> systemPages = new java.util.HashMap<>();
+        boolean activityUnavailable;
+        final List<org.json.JSONObject> systemGets = new ArrayList<>();
         /** When each notification was made, by nid, in seconds. */
         final Map<String, Long> noticeTimes = new java.util.concurrent.ConcurrentHashMap<>();
         /** What deleting a notification answers instead of deleting it, by nid, as a JSON body. */
@@ -490,7 +502,7 @@ final class FakeTikTok {
          */
         final Map<String, Long> made = new java.util.concurrent.ConcurrentHashMap<>();
         /**
-         * Comments with no text, by id: "sticker" or "audio" lists that flag the way 48.2.3's history
+         * Comments with no text, by id: "sticker" or "audio" lists that flag the way 48.3.2's history
          * does, anything else (a photo) neither.
          */
         final Map<String, String> media = new java.util.concurrent.ConcurrentHashMap<>();
@@ -504,7 +516,7 @@ final class FakeTikTok {
 
         /** What TikTok's network layer fails a dropped request with. */
         static RuntimeException dropped() {
-            return new IllegalStateException("X.0HlY: Drop background requests when went background for 1 minutes");
+            return new IllegalStateException("X.0Gqn: Drop background requests when went background for 1 minutes");
         }
 
         /**
@@ -569,6 +581,7 @@ final class FakeTikTok {
          * one's time as min_time for the next page.
          */
         String noticeList(Map<String, String> query) {
+            if (activityUnavailable) return "{}";
             if (!"0".equals(query.get("scenario"))) throw new AssertionError("scenario " + query);
             org.json.JSONObject asked;
             try {

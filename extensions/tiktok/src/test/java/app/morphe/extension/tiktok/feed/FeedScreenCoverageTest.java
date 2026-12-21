@@ -128,6 +128,8 @@ public class FeedScreenCoverageTest {
             put(rail, YES, YES, NONE);
         }
         put("hide_feed_action_bar", YES, YES, NONE);
+        // An opened video keeps its buttons in the rail.
+        put("bottom_video_actions", YES, Reach.NO, NONE, "on the main feed");
         put("touch_target_scale", YES, YES, NONE);
         // The disc's turn hangs on two AB settings read once per launch, which the cover assem
         // of every cell asks, in either window (#68).
@@ -168,6 +170,7 @@ public class FeedScreenCoverageTest {
         // which both windows share.
         put("feed_description_text_size", YES, YES, NONE);
         put("feed_author_text_size", YES, YES, NONE);
+        put("hide_feed_author", YES, YES, NONE);
         put("feed_text_color", YES, YES, NONE);
         put("feed_text_backdrop", YES, YES, NONE);
         put("always_show_publish_date", YES, YES, NONE);
@@ -209,6 +212,8 @@ public class FeedScreenCoverageTest {
         put("sound_page_block_button", NONE, NONE, NONE);
         // Jam Sound and Use sound at the foot of that same sound page (#535).
         put("hide_sound_page_buttons", NONE, NONE, NONE);
+        // Join this hashtag is on the hashtag page itself.
+        put("hide_hashtag_button", NONE, NONE, NONE);
         // Where the Liked grid's list starts, which neither window draws (#350).
         put("liked_jump_to_date", NONE, NONE, NONE);
         // The same for the Favorites grid (#508).
@@ -263,15 +268,19 @@ public class FeedScreenCoverageTest {
         put("hide_pause_icon", YES, YES, NONE);
         // The Following tab's LIVE row is the main feed's; an opened video has none (#262).
         put("hide_following_live_row", YES, NONE, NONE);
+        put("hide_following_story_count", YES, NONE, NONE);
         // All and Create sit in the Following row (and the Inbox's, which is no video window).
         put("hide_following_all_button", YES, NONE, NONE);
         put("hide_story_create", YES, NONE, NONE);
         // The Stories pill is the Following tab's, found by the main feed's overlay pass (#409).
         put("glass_stories_pill", YES, NONE, NONE);
+        put("glass_feed_tabs", YES, NONE, NONE);
         // The chip is a cell component, and the feed and the detail pager build the same cell (#319).
         put("hide_repost_chip", YES, YES, NONE);
         // The quick comment bar's triggers sit in the same cell's bottom button container (#576).
         put("hide_quick_comment_bar", YES, YES, NONE);
+        // QuickShareButtonTrigger asks the same cell container before mounting the Share with bar.
+        put("hide_quick_share_bar", YES, YES, NONE);
         put("hide_visual_search", YES, YES, NONE);
         // The bar is an opened post's: the detail pager's videos and, on 47.1.4, a photo from
         // search in the main activity. The main feed has the tabs there.
@@ -318,6 +327,9 @@ public class FeedScreenCoverageTest {
         put("caption_clear_display_spot", YES, UNCHECKED, NONE);
         // One answer every caption control asks, wherever the video plays (#217).
         put("keep_captions_available", YES, YES, NONE);
+        put("auto_captions_silent", YES, YES, NONE);
+        put("auto_captions_low_volume", YES, YES, NONE);
+        put("auto_captions_volume_percent", YES, YES, NONE);
 
         // Clear display follows TikTok's own mode in either window (#84).
         put("automatic_clear_display", YES, YES, NONE);
@@ -336,6 +348,7 @@ public class FeedScreenCoverageTest {
         // The eye button sits on the main feed alone; an opened video keeps its controls (#374).
         put("invisible_controls_button", YES, Reach.NO, NONE,
                 "Videos you open from a profile or search keep their controls.");
+        put("invisible_controls_fade_eye", YES, Reach.NO, NONE, "On the main feed");
         put("invisible_controls_keep_caption", YES, Reach.NO, NONE, "on the main feed");
         // The tab bar belongs to the main feed; an opened video has none (#145).
         put("see_through_bottom_bar", YES, NONE, NONE);
@@ -361,10 +374,8 @@ public class FeedScreenCoverageTest {
         put("glass_edge_light", YES, NONE, NONE);
         // And of that pill moving under a finger and with the feed's scroll (#573).
         put("glass_bar_motion", YES, NONE, NONE);
-        // The pill's height, corners, opacity and blur strength, and the lens's slide and ticks.
+        // The pill's height and blur strength, and the lens's slide and ticks.
         put("glass_bar_height", YES, NONE, NONE);
-        put("glass_corners", YES, NONE, NONE);
-        put("glass_opacity", YES, NONE, NONE);
         put("glass_blur_strength", YES, NONE, NONE);
         put("glass_tab_slide", YES, NONE, NONE);
         put("glass_liquid_hold", YES, NONE, NONE);
@@ -372,7 +383,10 @@ public class FeedScreenCoverageTest {
         put("glass_haptic_style", YES, NONE, NONE);
         // The sheets open from a video in either window (#549). A LIVE room's share sheet is a TUX
         // sheet too, but its own comment and gift panels aren't hooked.
-        put("glass_sheets", YES, YES, Reach.NO, "A LIVE room's own panels stay as they are.");
+        // Both the bar and the sheets use the corner and opacity choices.
+        put("glass_sheets", YES, YES, Reach.NO, "LIVE panels stay as they are.");
+        put("glass_corners", YES, YES, Reach.NO, "LIVE panels stay as they are.");
+        put("glass_opacity", YES, YES, Reach.NO, "LIVE panels stay as they are.");
         // An opened video keeps the feed's status bar spacer, so it goes under the bar too (#407).
         put("see_through_status_bar", YES, YES, NONE);
         put("status_bar_shade", YES, YES, NONE);
@@ -394,6 +408,13 @@ public class FeedScreenCoverageTest {
             put(corner, YES, UNCHECKED, NONE);
         }
         put("swipe_left_action", YES, YES, NONE);
+        // Profile overrides need a profile source in the detail pager. Both windows check
+        // Clear display before selecting an action and use the same collection popup anchor.
+        put("double_tap_profile", NONE, YES, NONE);
+        put("double_tap_when", YES, YES, NONE);
+        put("swipe_left_profile", NONE, YES, NONE);
+        put("swipe_left_when", YES, YES, NONE);
+        put("collection_popup_corner", YES, YES, NONE);
         put("long_press_action", YES, YES, NONE);
         // The same press hook as the choice it narrows, so it reaches the same windows (#136).
         put("long_press_sides_only", YES, YES, NONE);
@@ -582,14 +603,14 @@ public class FeedScreenCoverageTest {
         int cellId = 0x7f0a1c01;
         Map<String, Integer> ids = new LinkedHashMap<>();
         ids.put("desc", 0x7f0a1c02);
-        ids.put("48.2.3:pml", 0x7f0a1c03);
-        ids.put("48.2.3:mxp", 0x7f0a1c04);
-        ids.put("48.2.3:grp", 0x7f0a1c05);
+        ids.put("48.3.2:pq2", 0x7f0a1c03);
+        ids.put("48.3.2:n1g", 0x7f0a1c04);
+        ids.put("48.3.2:gwf", 0x7f0a1c05);
         Map<BooleanSetting, String> switches = new LinkedHashMap<>();
         switches.put(Settings.HIDE_FEED_CAPTION, "desc");
-        switches.put(Settings.HIDE_FEED_MUSIC, "48.2.3:pml");
-        switches.put(Settings.HIDE_FEED_ACTION_BAR, "48.2.3:mxp");
-        switches.put(Settings.HIDE_FEED_SURVEYS, "48.2.3:grp");
+        switches.put(Settings.HIDE_FEED_MUSIC, "48.3.2:pq2");
+        switches.put(Settings.HIDE_FEED_ACTION_BAR, "48.3.2:n1g");
+        switches.put(Settings.HIDE_FEED_SURVEYS, "48.3.2:gwf");
         for (BooleanSetting setting : switches.keySet()) {
             Coverage coverage = TABLE.get(setting.key);
             assertNotNull(setting.key, coverage);
