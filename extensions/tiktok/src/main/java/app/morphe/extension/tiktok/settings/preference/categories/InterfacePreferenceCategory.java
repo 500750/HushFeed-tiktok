@@ -159,6 +159,9 @@ public final class InterfacePreferenceCategory extends ConditionalPreferenceCate
             addPreference(new ChoicePreference(context, "Feed button size", Settings.TOUCH_TARGET_SCALE,
                     new String[]{"Normal", "Larger (1.25x)"},
                     new String[]{"1", "1.25"}));
+            addPreference(new ChoicePreference(context, "Right column colors", Settings.FEED_BUTTON_COLOR,
+                    new String[]{"Native", "Black icons", "Black icons and counts"},
+                    new String[]{"default", "black", "black_counts"}));
         }
         // TikTok 47.1.4 holds the disc still by default (#68); these answer the setting that does.
         if (SettingsStatus.musicDiscSpinEnabled) {
@@ -690,6 +693,10 @@ public final class InterfacePreferenceCategory extends ConditionalPreferenceCate
                     Settings.HIDE_LIVE_ENTRANCE
             ));
         }
+        if (SettingsStatus.videoOverlaysEnabled) {
+            addPreference(new TogglePreference(context, "Black LIVE button",
+                    "Use black for the LIVE icon above the feed.", Settings.BLACK_LIVE_BUTTON));
+        }
         // TikTok builds the side menu button in code with no view id, so only the LIVE patch's
         // toolbar check can take it away; the video overlay hider has nothing to find it by.
         // A build the patch doesn't declare can leave that check out, so the row has its flag.
@@ -740,6 +747,11 @@ public final class InterfacePreferenceCategory extends ConditionalPreferenceCate
                     "Hide the Full screen button over videos. Playback and automatic rotation keep working as before.",
                     Settings.HIDE_FULLSCREEN_BUTTON
             ));
+            if (SettingsStatus.fullScreenNextVideosEnabled && SettingsStatus.shareSheetEnabled) {
+                addPreference(new TogglePreference(context, "Move Full screen to the hold menu",
+                        "Hide the floating button. Press and hold a video to open it in landscape, even if it's vertical or square.",
+                        Settings.FULL_SCREEN_IN_HOLD_MENU));
+            }
             addPreference(new TogglePreference(
                     context,
                     "Hide the Report button on videos",
@@ -1105,6 +1117,12 @@ public final class InterfacePreferenceCategory extends ConditionalPreferenceCate
                     "Hide the Clear display controls leaves the progress bar in sight, so you can still see and drag it.",
                     Settings.KEEP_CLEAR_DISPLAY_SEEK_BAR
             ));
+            addPreference(new TogglePreference(context, "Hide the progress bar",
+                    "Hide the line on videos, even in Clear display. You can still drag to seek. This overrides Keep the progress bar.",
+                    Settings.HIDE_VIDEO_PROGRESS_BAR));
+            addPreference(new TogglePreference(context, "Hide the status bar in Clear display",
+                    "Hide the clock and status icons until you leave Clear display.",
+                    Settings.HIDE_STATUS_BAR_IN_CLEAR_DISPLAY));
         }
         // #232: below the controls row, which stays right under the automatic switch for #84.
         // TikTok Lite (#630) gets this row alone: its clear mode ends at each swipe otherwise.
@@ -1126,6 +1144,18 @@ public final class InterfacePreferenceCategory extends ConditionalPreferenceCate
                     "Draws the creator's name, the date, the caption and the music line over the video at this level, and they still take taps. At 100 they follow Fade the video controls. At 0 they're hidden.",
                     Settings.FADE_CAPTION_OPACITY, "%1$s%%"
             ));
+            addPreference(new NumberInputPreference(
+                    context,
+                    "Fade the top tabs",
+                    "Draws the top tabs over the video at this level, and they still take taps. At 100 they follow Fade the video controls.",
+                    Settings.FADE_TOP_TABS_OPACITY, "%1$s%%"
+            ).withSlider());
+            addPreference(new NumberInputPreference(
+                    context,
+                    "Fade the bottom bar",
+                    "Draws the bottom tab bar over the video at this level, and it still takes taps. At 100 it follows Fade the video controls.",
+                    Settings.FADE_BOTTOM_BAR_OPACITY, "%1$s%%"
+            ).withSlider());
             addPreference(new TogglePreference(
                     context,
                     "Keep faded controls in Clear display",

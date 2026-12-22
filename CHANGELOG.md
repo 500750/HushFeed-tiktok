@@ -43,6 +43,27 @@ Every Hushfeed release, newest first.
 
 ### Changes
 
+* See-through bars now fill 9:16 videos edge to edge on phones using gesture navigation too (#145).
+* You can now hide TikTok's floating Auto scroll icon on videos without removing Auto scroll from the hold menu (#732).
+* You can now fade TikTok's top tabs and bottom bar independently in Feed screen (#145).
+* With the time or bigger handle on, TalkBack can move playback along the progress bar.
+* Shop images can load through a proxy that requires a password.
+* Local addresses stay off your proxy, even when you switch networks.
+* After changing a comment filter, use the restart button to refresh comments TikTok already loaded.
+* Videos and LIVEs stay in view as they shrink into picture-in-picture. Android could briefly cover them with the app icon.
+* If text gets cut off on a tall phone, turn on Fit the video to the screen in Playback.
+* You can rename For You and Following, hide the underline or turn the buttons on the right black.
+* Comments stay open when you unfold your phone.
+* A single tap no longer starts the vehicle motion cues.
+* For You keeps playing the current video when a new batch matches your caption or recommendation filters.
+* The mobile video quality limit now uses your current connection when you turn it on.
+* Playback skips account checks when both watch history options are off.
+* App settings now open when Story Highlights is the only option you picked.
+* You can move Full screen to the menu you get by holding a video.
+* Japanese and Chinese post times now put AM or PM before the hour on a 12-hour clock.
+* Import rejects time zones with hidden control characters and keeps your previous Undo.
+* Changing your local badge picture now updates it beside your username even without a display name.
+* You can hide the progress bar on videos or hide the status bar just in Clear display.
 * The push delivery report counts LIVE alerts TikTok skipped before notification handling.
 * You can delete Activity and system notifications together. Switching accounts cancels the countdown.
 * Clear old profile views on this phone and restore them later. New visits still appear.
