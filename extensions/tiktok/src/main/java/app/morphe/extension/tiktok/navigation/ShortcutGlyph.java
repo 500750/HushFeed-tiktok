@@ -37,7 +37,8 @@ public final class ShortcutGlyph extends Drawable {
         return image;
     }
 
-    enum Kind { CLOCK, BELL, BOOKMARK, GEAR }
+    /** The last seven are only in the menu on a held tab ({@link TabHoldMenu}). */
+    enum Kind { CLOCK, BELL, BOOKMARK, GEAR, PERSON, PEOPLE, FEED, CHECKS, SWITCH, PLUS, REFRESH }
 
     private final Kind kind;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -131,7 +132,80 @@ public final class ShortcutGlyph extends Drawable {
                 }
                 break;
             }
+            case PERSON: {
+                person(canvas, x, top, side, side * 0.28f);
+                break;
+            }
+            case PEOPLE: {
+                person(canvas, left + side * 0.36f, top, side, side * 0.23f);
+                oval.set(left + side * 0.56f, top + side * 0.2f, left + side * 0.8f, top + side * 0.44f);
+                canvas.drawArc(oval, -100, 200, false, paint);
+                oval.set(left + side * 0.46f, top + side * 0.56f, left + side * 0.9f, top + side * 1.04f);
+                canvas.drawArc(oval, -70, 70, false, paint);
+                break;
+            }
+            case FEED: {
+                oval.set(left + side * 0.24f, top + side * 0.14f, left + side * 0.76f, top + side * 0.86f);
+                canvas.drawRoundRect(oval, side * 0.1f, side * 0.1f, paint);
+                path.rewind();
+                path.moveTo(left + side * 0.43f, top + side * 0.38f);
+                path.lineTo(left + side * 0.61f, y);
+                path.lineTo(left + side * 0.43f, top + side * 0.62f);
+                path.close();
+                canvas.drawPath(path, paint);
+                break;
+            }
+            case CHECKS: {
+                check(canvas, left + side * 0.12f, top, side);
+                canvas.drawLine(left + side * 0.52f, top + side * 0.66f, left + side * 0.86f, top + side * 0.32f, paint);
+                break;
+            }
+            case SWITCH: {
+                arrow(canvas, left + side * 0.2f, left + side * 0.8f, top + side * 0.36f, side * 0.14f);
+                arrow(canvas, left + side * 0.8f, left + side * 0.2f, top + side * 0.64f, side * 0.14f);
+                break;
+            }
+            case PLUS: {
+                oval.set(left + side * 0.16f, top + side * 0.16f, left + side * 0.84f, top + side * 0.84f);
+                canvas.drawRoundRect(oval, side * 0.18f, side * 0.18f, paint);
+                canvas.drawLine(x - side * 0.16f, y, x + side * 0.16f, y, paint);
+                canvas.drawLine(x, y - side * 0.16f, x, y + side * 0.16f, paint);
+                break;
+            }
+            case REFRESH: {
+                // Most of a circle, open at the upper right, with its arrowhead at the end there.
+                float radius = side * 0.32f;
+                oval.set(x - radius, y - radius, x + radius, y + radius);
+                canvas.drawArc(oval, 0, 315, false, paint);
+                float tipX = x + radius * 0.71f;
+                float tipY = y - radius * 0.71f;
+                canvas.drawLine(tipX, tipY, tipX, tipY - side * 0.17f, paint);
+                canvas.drawLine(tipX, tipY, tipX - side * 0.17f, tipY, paint);
+                break;
+            }
         }
+    }
+
+    /** A head over shoulders [reach] wide each way of [x]. */
+    private void person(Canvas canvas, float x, float top, float side, float reach) {
+        canvas.drawCircle(x, top + side * 0.32f, side * 0.14f, paint);
+        oval.set(x - reach, top + side * 0.56f, x + reach, top + side * 1.04f);
+        canvas.drawArc(oval, 180, 180, false, paint);
+    }
+
+    private void check(Canvas canvas, float from, float top, float side) {
+        path.rewind();
+        path.moveTo(from, top + side * 0.5f);
+        path.lineTo(from + side * 0.16f, top + side * 0.66f);
+        path.lineTo(from + side * 0.5f, top + side * 0.32f);
+        canvas.drawPath(path, paint);
+    }
+
+    private void arrow(Canvas canvas, float from, float to, float y, float head) {
+        float back = to > from ? to - head : to + head;
+        canvas.drawLine(from, y, to, y, paint);
+        canvas.drawLine(to, y, back, y - head, paint);
+        canvas.drawLine(to, y, back, y + head, paint);
     }
 
     @Override public void setAlpha(int alpha) {

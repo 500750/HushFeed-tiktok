@@ -459,6 +459,77 @@ public class DoubleTapCommentsTest {
         assertEquals(1, onScreen.presses);
     }
 
+    /** The Following stories tray, by TikTok's two calls on it. */
+    private static final class FakeTray implements GestureActions.Tray {
+        boolean shown = true;
+        int folds;
+
+        @Override public boolean shown(Object owner) { return shown; }
+        @Override public void fold(Object owner) { folds++; }
+    }
+
+    /**
+     * #445: with the stories tray open on Following, a swipe pressed the comment button and
+     * nothing opened. TikTok hides the video's buttons while the tray is out, so the tray folds
+     * first, the way an upward swipe folds it, and the press waits for the buttons to be back.
+     */
+    @Test public void withTheStoriesTrayOpenASwipeFoldsItAndThenOpensTheComments() {
+        GestureActions.Tray original = GestureActions.tray;
+        FakeTray tray = new FakeTray();
+        GestureActions.tray = tray;
+        try {
+            FrameLayout elsewhere = new FrameLayout(activity);
+            root.addView(elsewhere, new FrameLayout.LayoutParams(1, 1));
+            FrameLayout following = new FrameLayout(activity);
+            root.addView(following, new FrameLayout.LayoutParams(PAGE_WIDTH, PAGE_HEIGHT));
+            VerticalViewPager pager = feed(following, "one");
+            CommentAssem onScreen = assem(pager, 0, "one");
+            Object otherOwner = new Object();
+            Object owner = new Object();
+            cellBindings.add(otherOwner);
+            cellBindings.add(owner);
+            GestureActions.registerTray(otherOwner, elsewhere);
+            layOut(root);
+
+            // A tray over some other feed is none of this video's business.
+            GestureActions.swipeCommentsOpener.run();
+            assertEquals(0, tray.folds);
+            assertEquals(1, onScreen.presses);
+
+            GestureActions.registerTray(owner, following);
+            View buttons = rail(pager, 0);
+            buttons.setVisibility(View.INVISIBLE);
+            GestureActions.swipeCommentsOpener.run();
+            // A second swipe while the tray folds is the same request.
+            GestureActions.swipeCommentsOpener.run();
+            Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(200));
+            assertEquals(1, tray.folds);
+            assertEquals("pressed while the buttons were still hidden", 1, onScreen.presses);
+
+            tray.shown = false;
+            buttons.setVisibility(View.VISIBLE);
+            Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(200));
+            assertEquals(2, onScreen.presses);
+            Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(5));
+            assertEquals("one swipe, one press", 2, onScreen.presses);
+
+            // Folded, it's pressed at once.
+            GestureActions.swipeCommentsOpener.run();
+            assertEquals(1, tray.folds);
+            assertEquals(3, onScreen.presses);
+
+            // Clear display keeps the buttons hidden for good, so the wait has an end.
+            tray.shown = true;
+            buttons.setVisibility(View.INVISIBLE);
+            GestureActions.swipeCommentsOpener.run();
+            assertEquals(3, onScreen.presses);
+            Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(2));
+            assertEquals(4, onScreen.presses);
+        } finally {
+            GestureActions.tray = original;
+        }
+    }
+
     @Test public void aSwipeSetToCommentsGoesByTheScreen() {
         // The left swipe's own tests stand in their own opener; this is the one it ships with.
         VerticalViewPager pager = feed(root, "one", "two");
@@ -540,6 +611,43 @@ public class DoubleTapCommentsTest {
             PlaybackSpeedPatch.nativeForTests = before;
             org.robolectric.util.ReflectionHelpers.setStaticField(PlaybackSpeedPatch.class, "onScreen", null);
         }
+    }
+
+    /** The song's sheet came up over a LIVE or an ad the reader had swiped on to (#765). */
+    /** A LIVE has no button to beat the last sliver of the post before it. */
+    @Test public void aSongLookupCountsASwipeMostOfTheWayToALiveAsMovedOn() {
+        VerticalViewPager pager = feed(root, "one", "live");
+        assem(pager, 0, "one");
+        layOut(root);
+        playing(new GestureActionsTest.Clip("one"));
+        pager.scrollTo(0, PAGE_HEIGHT / 4);
+        assertFalse("still mostly on the video", SongLookup.movedOn("one"));
+        pager.scrollTo(0, PAGE_HEIGHT * 19 / 20);
+        assertTrue("the LIVE is all but there", SongLookup.movedOn("one"));
+    }
+
+    /** Home's LIVE tab holds no feed cell, and the player still names the video from before (#765). */
+    @Test public void aSongLookupCountsALeftFeedAsMovedOn() {
+        VerticalViewPager pager = feed(root, "one", "two");
+        assem(pager, 0, "one");
+        layOut(root);
+        playing(new GestureActionsTest.Clip("one"));
+        assertFalse("still in the feed", SongLookup.movedOn("one", true));
+
+        pager.setVisibility(View.INVISIBLE);
+        assertTrue("on Home's LIVE tab", SongLookup.movedOn("one", true));
+        assertFalse("a video asked about outside the feed", SongLookup.movedOn("one", false));
+    }
+
+    @Test public void aSongLookupCountsALiveOrAnAdAsMovedOn() {
+        VerticalViewPager pager = feed(root, "one", "live");
+        assem(pager, 0, "one");
+        layOut(root);
+        playing(new GestureActionsTest.Clip("one"));
+        assertFalse("still on the video", SongLookup.movedOn("one"));
+        pager.scrollTo(0, PAGE_HEIGHT);
+        assertTrue("on the LIVE", SongLookup.movedOn("one"));
+        assertFalse("a lookup that couldn't name its video", SongLookup.movedOn(null));
     }
 
     @Test public void aLinkCopiedRightAfterASwipeIsTheVideoOnScreens() {

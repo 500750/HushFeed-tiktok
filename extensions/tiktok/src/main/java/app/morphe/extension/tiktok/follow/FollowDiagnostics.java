@@ -372,6 +372,10 @@ public final class FollowDiagnostics {
             logSignInResponse(fullPath, response);
             return;
         }
+        if (fullPath != null && fullPath.contains("/multi/aweme/detail/")) {
+            logVideoLookupResponse(response);
+            return;
+        }
 
         String readbackPath = followReadbackPath(request);
         if (readbackPath == null || !reserveNetworkEvent()) return;
@@ -497,6 +501,22 @@ public final class FollowDiagnostics {
     }
 
     /**
+     * TikTok loads a video shared in a chat by its id, and shows "Unavailable" when the answer
+     * has no video in it (#523). Only whether one came back and TikTok's own code are kept.
+     */
+    private static void logVideoLookupResponse(Object response) {
+        try {
+            Object body = response == null ? null : readField(response, "LIZIZ");
+            if (body == null) return;
+            Object videos = readField(body, "items");
+            boolean found = videos instanceof java.util.List && !((java.util.List<?>) videos).isEmpty();
+            TikTokAnswers.INSTANCE.videoLookup(found, FollowVerdict.of(body));
+        } catch (Throwable throwable) {
+            Logger.printDebug(() -> "[Morphe TikTok FollowProbe] video lookup read failed: " + throwable);
+        }
+    }
+
+    /**
      * A comment that doesn't post shows only "Tap to retry" under it, and tapping sends the same
      * request to the same answer (#654, #662). TikTok's answer is read whether or not logging is
      * on: a refusal is named on screen once per process, and the report keeps the last answer
@@ -564,7 +584,7 @@ public final class FollowDiagnostics {
 
     /**
      * A failure by the first class up its chain that kept its name: TikTok's own network errors
-     * are renamed by R8 (X.0Sni), and the Java or Cronet class they extend says what went wrong.
+     * are renamed by R8 (X.0TRV), and the Java or Cronet class they extend says what went wrong.
      */
     static String failureName(Throwable throwable) {
         if (throwable == null) return "no error given";

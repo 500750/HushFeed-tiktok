@@ -15,10 +15,12 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewParent;
 
+
 import app.morphe.extension.shared.diagnostics.HookStatus;
 import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.ResourceIdCache;
 import app.morphe.extension.tiktok.cleardisplay.RememberClearDisplayPatch;
+import app.morphe.extension.tiktok.feed.CollapsibleBar;
 
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
@@ -44,16 +46,16 @@ import java.util.WeakHashMap;
  * {@link View#isShown} does not check: it reads visibility flags up the tree and nothing else.
  */
 public final class FeedVisibility {
-    private static final String[] HOME_TAB_RESOURCE_NAMES = {"48.3.2:q7a"};
-    private static final String[] INBOX_TAB_RESOURCE_NAMES = {"48.3.2:q7b"};
-    private static final String[] PROFILE_TAB_RESOURCE_NAMES = {"48.3.2:q7c"};
+    private static final String[] HOME_TAB_RESOURCE_NAMES = {"48.3.3:q7a"};
+    private static final String[] INBOX_TAB_RESOURCE_NAMES = {"48.3.3:q7b"};
+    private static final String[] PROFILE_TAB_RESOURCE_NAMES = {"48.3.3:q7c"};
     /**
      * The bottom Friends tab, the id FriendsTabProtocol loads on every declared build (one before
      * Home's). A build with no such view answers null and the tab is simply not covered.
      */
-    private static final String[] FRIENDS_TAB_RESOURCE_NAMES = {"48.3.2:q7_"};
-    private static final String[] COMMENT_SHEET_RESOURCE_NAMES = {"48.3.2:rf9"};
-    private static final String[] COMMENT_TITLE_RESOURCE_NAMES = {"48.3.2:y9_"};
+    private static final String[] FRIENDS_TAB_RESOURCE_NAMES = {"48.3.3:q7_"};
+    private static final String[] COMMENT_SHEET_RESOURCE_NAMES = {"48.3.3:rf9"};
+    private static final String[] COMMENT_TITLE_RESOURCE_NAMES = {"48.3.3:y9_"};
     // Built once: the sheet check runs on every layout pass of the feed's window.
     private static final String COMMENT_SHEET_DIAGNOSTIC_NAME =
             "sheet (" + joinResourceNames(COMMENT_SHEET_RESOURCE_NAMES) + ")";
@@ -357,6 +359,9 @@ public final class FeedVisibility {
      * than losing the button. A tab whose ancestor is GONE, which is what the story viewer does
      * to the main content, fails {@link View#isShown} first and falls to the detail-page
      * registry as before.
+     *
+     * <p>A bottom bar put away by its own arrow (#766) counts as where TikTok laid it out: the feed
+     * is still in front, and only the tabs have moved.
      */
     private static boolean isScrolledAway(View tab) {
         Rect rect = new Rect(0, 0, tab.getWidth(), tab.getHeight());
@@ -366,7 +371,8 @@ public final class FeedVisibility {
         while (parent instanceof View) {
             View group = (View) parent;
             rect.offset(child.getLeft() + Math.round(child.getTranslationX()) - group.getScrollX(),
-                    child.getTop() + Math.round(child.getTranslationY()) - group.getScrollY());
+                    child.getTop() + Math.round(child.getTranslationY() - CollapsibleBar.slideOf(child))
+                            - group.getScrollY());
             // Only an ancestor that has laid out and clips its children can hide anything. A
             // group that draws outside itself is why FLAG_CLIP_CHILDREN exists, and a group
             // that has not laid out has no box to judge against: taking either as proof the tab
@@ -483,6 +489,10 @@ public final class FeedVisibility {
     /** The pager every video feed scrolls in, For You's and Following's alike. */
     static final String FEED_PAGER = "com.ss.android.ugc.aweme.common.widget.VerticalViewPager";
 
+    public static boolean isFeedPager(View view) {
+        return FEED_PAGER.equals(view.getClass().getName());
+    }
+
     /**
      * With a feed pager already known and none of them on screen, as on Shop or Nearby, the window
      * is searched at most this often. The labels ask on every layout pass, Shop lays out often,
@@ -579,6 +589,19 @@ public final class FeedVisibility {
         View friends = tab(activity, "Friends", FRIENDS_TAB_RESOURCE_NAMES, friendsTabReference,
                 reference -> friendsTabReference = reference);
         return friends != null && friends.isShown() && !isScrolledAway(friends) && friends.isSelected();
+    }
+
+    /**
+     * Whether the bottom bar has a tab picked that a hold over the feed covers, Home or its own
+     * Friends, whatever lies over that tab's page now. A Home tab that can't be found counts, as it
+     * does for {@link #isOnFeed}.
+     */
+    public static boolean feedTabPicked(Activity activity) {
+        View home = homeTab(activity);
+        if (home == null || home.isSelected()) return true;
+        View friends = tab(activity, "Friends", FRIENDS_TAB_RESOURCE_NAMES, friendsTabReference,
+                reference -> friendsTabReference = reference);
+        return friends != null && friends.isSelected();
     }
 
     /**

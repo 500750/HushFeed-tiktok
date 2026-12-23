@@ -288,6 +288,7 @@ val commentToolsPatch = bytecodePatch(
                 write
             },
             { CommentSearchHeaderFactoryFingerprint.method.resolveCommentSearchSuggestions() },
+            { resolveCommentPages() },
             {
                 val api = classDefByOrNull(COMMENT_REPLY_API)
                     ?: throw PatchException("Comment tools: missing reply API")
@@ -374,6 +375,18 @@ val commentToolsPatch = bytecodePatch(
                 write
             },
             {
+                // The "First comment" label (#777) hangs on one flag of the comment, which its row
+                // reads to show the label and to make room for it. Hide the First comment label
+                // answers no to every one of those reads.
+                val rows = FIRST_COMMENT_ROWS.map { mutableClassDefBy(it) }
+                val writes = rows.flatMap { row ->
+                    row.methods.filter { it.firstCommentReads().isNotEmpty() }.map { it.resolveFirstCommentLabel() }
+                        .ifEmpty { throw PatchException("Comment tools: ${row.type} no longer reads its first comment flag") }
+                }
+                val write: CommentToolsWrite = { writes.forEach { it() } }
+                write
+            },
+            {
                 // The comment box's photo, @ and gift buttons go to Hide comment box buttons as the
                 // input's setup stores them. The bar's click listeners say which field is which.
                 val fields = commentBoxButtonFields(FakeInputViewCreatedFingerprint.method) { classDefByOrNull(it) }
@@ -433,9 +446,11 @@ val commentToolsPatch = bytecodePatch(
                     ProfileBlockActionKeyFingerprint.originalClassDef,
                 )
                 val rows = CommentMenuListFingerprint.method.resolveCommentMenuBlock(icon)
-                // With comment_share_expose_revamp at 3 a long press opens a share-style panel
-                // instead of this menu (#417). The extension answers 2 for it while a row is on,
-                // which keeps the share button and takes TikTok's own fallback to the menu.
+                // With comment_share_expose_revamp at 3 a long press opens a small popover instead
+                // of this menu, without its share rows (#417, #667). The extension answers 2 for it
+                // while a row or Hold a comment to share is on, which keeps the share button and
+                // takes TikTok's own fallback to the menu. Hold a comment to share also raises
+                // long_press_to_share_comment from 0 to 1, which the menu's Send to row asks.
                 val write: CommentToolsWrite = {
                     rows()
                     hookAppAbIntBoundary(COMMENT_MENU_BLOCK_DESCRIPTOR, "panelGate")

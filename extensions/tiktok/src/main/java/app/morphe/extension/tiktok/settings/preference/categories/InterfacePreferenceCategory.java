@@ -53,6 +53,7 @@ public final class InterfacePreferenceCategory extends ConditionalPreferenceCate
                 || SettingsStatus.liteFeedOverlaysEnabled
                 || SettingsStatus.musicDiscSpinEnabled
                 || SettingsStatus.feedTextSizeEnabled
+                || SettingsStatus.hideCaptionExtrasEnabled
                 || SettingsStatus.hideFeedFollowButtonEnabled
                 || SettingsStatus.hideFeedSaveButtonEnabled
                 || SettingsStatus.exactCountsEnabled
@@ -76,6 +77,7 @@ public final class InterfacePreferenceCategory extends ConditionalPreferenceCate
                 || SettingsStatus.notInterestedEnabled
                 || SettingsStatus.feedMuteEnabled
                 || SettingsStatus.advancedDownloadsEnabled
+                || SettingsStatus.pausedVideoButtonsEnabled
                 || SettingsStatus.hideSoundPageButtonsEnabled
                 || SettingsStatus.automaticClearDisplayEnabled
                 || SettingsStatus.liteClearDisplayEnabled
@@ -162,6 +164,10 @@ public final class InterfacePreferenceCategory extends ConditionalPreferenceCate
             addPreference(new ChoicePreference(context, "Right column colors", Settings.FEED_BUTTON_COLOR,
                     new String[]{"Native", "Black icons", "Black icons and counts"},
                     new String[]{"default", "black", "black_counts"}));
+            addPreference(new TogglePreference(context, "Outlined video buttons",
+                    "Draw Like, Comments, Save and Share as outlines. A video you've liked or saved "
+                            + "fills its button in with the usual color. Works with Right column colors.",
+                    Settings.OUTLINE_FEED_BUTTONS));
         }
         // TikTok 47.1.4 holds the disc still by default (#68); these answer the setting that does.
         if (SettingsStatus.musicDiscSpinEnabled) {
@@ -258,7 +264,7 @@ public final class InterfacePreferenceCategory extends ConditionalPreferenceCate
         boolean any = SettingsStatus.blockAuthorEnabled || SettingsStatus.notInterestedEnabled
                 || SettingsStatus.feedMuteEnabled || SettingsStatus.advancedDownloadsEnabled
                 || (SettingsStatus.soundPageBlockEnabled && SettingsStatus.feedFilterEnabled)
-                || SettingsStatus.hideSoundPageButtonsEnabled;
+                || SettingsStatus.hideSoundPageButtonsEnabled || SettingsStatus.pausedVideoButtonsEnabled;
         if (!any) return;
         addPreference(new SectionHeadingPreference(context, "Buttons on videos"));
         if (SettingsStatus.blockAuthorEnabled) {
@@ -326,6 +332,16 @@ public final class InterfacePreferenceCategory extends ConditionalPreferenceCate
                     "Add a button beside the block control that saves the video on screen in one tap. Drag it wherever you like.",
                     Settings.DOWNLOAD_BUTTON));
         }
+        // #765: these two only show while a video is paused, on either side of the play icon.
+        if (SettingsStatus.pausedVideoButtonsEnabled) {
+            addPreference(new TogglePreference(context, "Show Find song on paused videos",
+                    "Add a Find song button beside the play icon while a video is paused. It names the song with Shazam.",
+                    Settings.PAUSED_FIND_SONG));
+            addPreference(new TogglePreference(context, "Show Translate on paused videos",
+                    "Add a Translate button beside the play icon while a video is paused, and one on the screen where you crop its picture. "
+                            + "The picture opens in Google Translate or Google Lens, so it goes to Google.",
+                    Settings.PAUSED_TRANSLATE));
+        }
         // #433: how big this card's buttons are, and where they stand.
         addPreference(new ChoicePreference(context, "Size of the buttons on videos", Settings.VIDEO_BUTTON_SIZE,
                 new String[]{"Smallest", "Small", "Normal", "Large"},
@@ -340,6 +356,7 @@ public final class InterfacePreferenceCategory extends ConditionalPreferenceCate
                 || SettingsStatus.authorRegionEnabled
                 || SettingsStatus.engagementRateEnabled
                 || SettingsStatus.feedTextSizeEnabled
+                || SettingsStatus.hideCaptionExtrasEnabled
                 || SettingsStatus.videoOverlaysEnabled
                 || SettingsStatus.liteFeedOverlaysEnabled;
         if (!any) return;
@@ -656,6 +673,26 @@ public final class InterfacePreferenceCategory extends ConditionalPreferenceCate
                     Settings.HIDE_FEED_CAPTION
             ));
         }
+        if (SettingsStatus.hideCaptionExtrasEnabled) {
+            addPreference(new TogglePreference(
+                    context,
+                    "Hide search words in captions",
+                    "TikTok puts a dotted line under some words in a caption, and tapping one opens a search. With this on they're plain text, and a tap on them does what it does on the rest of the caption.",
+                    Settings.HIDE_CAPTION_SEARCH_WORDS
+            ));
+            addPreference(new TogglePreference(
+                    context,
+                    "Hide hashtags in captions",
+                    "Leave the hashtags out of captions, on videos and photo posts. The rest of the text stays, and a caption with nothing but hashtags takes no room.",
+                    Settings.HIDE_CAPTION_HASHTAGS
+            ));
+            addPreference(new TogglePreference(
+                    context,
+                    "Hide See translation under captions",
+                    "Hide the See translation link under captions, on videos and photo posts, and the Translating and See original texts that take its place. A caption TikTok translates by itself still shows translated.",
+                    Settings.HIDE_CAPTION_TRANSLATE_LINK
+            ));
+        }
         if (SettingsStatus.videoOverlaysEnabled) {
             addPreference(new TogglePreference(
                     context,
@@ -769,6 +806,12 @@ public final class InterfacePreferenceCategory extends ConditionalPreferenceCate
                     "Hide effect and template tags",
                     "Hide the tags above a video's description that invite you to try an effect, a template, CapCut or an AI style. Location labels and the music line have their own switches.",
                     Settings.HIDE_CREATION_TAGS
+            ));
+            addPreference(new TogglePreference(
+                    context,
+                    "Hide film, show and game tags",
+                    "Hide the tags above a video's description that name the film, series, anime, book, podcast or game it's about. Location labels and effect tags have their own switches.",
+                    Settings.HIDE_TITLE_TAGS
             ));
             addPreference(new TogglePreference(
                     context,
@@ -1120,6 +1163,9 @@ public final class InterfacePreferenceCategory extends ConditionalPreferenceCate
             addPreference(new TogglePreference(context, "Hide the progress bar",
                     "Hide the line on videos, even in Clear display. You can still drag to seek. This overrides Keep the progress bar.",
                     Settings.HIDE_VIDEO_PROGRESS_BAR));
+            addPreference(new TogglePreference(context, "Hide the loading line",
+                    "Hide the thin moving line along the bottom of a video while it loads. The progress bar stays.",
+                    Settings.HIDE_LOADING_LINE));
             addPreference(new TogglePreference(context, "Hide the status bar in Clear display",
                     "Hide the clock and status icons until you leave Clear display.",
                     Settings.HIDE_STATUS_BAR_IN_CLEAR_DISPLAY));
@@ -1147,13 +1193,13 @@ public final class InterfacePreferenceCategory extends ConditionalPreferenceCate
             addPreference(new NumberInputPreference(
                     context,
                     "Fade the top tabs",
-                    "Draws the top tabs over the video at this level, and they still take taps. At 100 they follow Fade the video controls.",
+                    "Draws the top tabs over the feed at this level, and they still take taps. At 100 they follow Fade the video controls.",
                     Settings.FADE_TOP_TABS_OPACITY, "%1$s%%"
             ).withSlider());
             addPreference(new NumberInputPreference(
                     context,
                     "Fade the bottom bar",
-                    "Draws the bottom tab bar over the video at this level, and it still takes taps. At 100 it follows Fade the video controls.",
+                    "Draws the bottom tab bar over the feed at this level, and it still takes taps. At 100 it follows Fade the video controls.",
                     Settings.FADE_BOTTOM_BAR_OPACITY, "%1$s%%"
             ).withSlider());
             addPreference(new TogglePreference(
@@ -1193,11 +1239,17 @@ public final class InterfacePreferenceCategory extends ConditionalPreferenceCate
                     "If the feed's video blinks as you swipe with See-through bottom bar on, this draws it inside TikTok instead of on a layer of its own. It can use a little more battery. Needs See-through bottom bar.",
                     Settings.SEE_THROUGH_VIDEO_IN_WINDOW
             ));
+            addPreference(new TogglePreference(
+                    context,
+                    "See-through search bar",
+                    "Take the dark band off the search bar and the other links below videos, so the video shows behind the words. You can still tap them.",
+                    Settings.SEE_THROUGH_SEARCH_BAR
+            ));
             // #436: Community and the other pages that stop at the bar, under it.
             addPreference(new TogglePreference(
                     context,
                     "Pages under the bar",
-                    "Lets Home's Community grid and other pages that stop above the tabs run on under the see-through bar, so they show through it in place of the black or white band. Their last row still scrolls up clear of the tabs. Needs See-through bottom bar.",
+                    "Lets Profile, Inbox, Home's Community grid and other pages that stop above the tabs run on under the see-through bar, so they show through it in place of the black or white band. Their last row still scrolls up clear of the tabs. Needs See-through bottom bar.",
                     Settings.PAGES_UNDER_BOTTOM_BAR
             ));
             // #582: the iPhone's way, where only a picture that fills the screen runs under the bars.
@@ -1221,6 +1273,18 @@ public final class InterfacePreferenceCategory extends ConditionalPreferenceCate
                     new String[]{"Standard", "Rounder", "Fully round"},
                     new String[]{"standard", "rounder", "round"})
                     .withNote("Round the corners of glass sheets, the floating bar and its lens. LIVE panels stay as they are."));
+            addPreference(new TogglePreference(
+                    context,
+                    "Collapse the bottom bar",
+                    "Tap a small arrow beside Profile to slide the bottom bar away, on the feed and on every other tab. What's on the page moves down into the bar's place. The arrow brings the bar back.",
+                    Settings.COLLAPSE_BOTTOM_BAR
+            ));
+            addPreference(new TogglePreference(
+                    context,
+                    "Hide the line above the bottom bar",
+                    "Hide the thin light line along the top edge of the bottom bar, on the feed and on every other tab.",
+                    Settings.HIDE_BOTTOM_BAR_LINE
+            ));
             addPreference(new TogglePreference(
                     context,
                     "Liquid glass look",
@@ -1516,13 +1580,19 @@ public final class InterfacePreferenceCategory extends ConditionalPreferenceCate
         // Three more long presses, each its own patch. They sat under Player on the App page,
         // two pages away from the Long press row they belong beside.
         if (SettingsStatus.longPressSpeedLockEnabled) {
-            addPreference(new TogglePreference(
+            TogglePreference locked = new TogglePreference(
                     context,
                     "Lock the hold speed with a pull down",
                     "Use TikTok's own hold, pull down and release gesture to keep playing at the hold speed, "
                             + "2x unless Playback sets another.",
                     Settings.ENABLE_LONG_PRESS_SPEED_LOCK
-            ));
+            );
+            // Playback's switch that takes the lock out is its opposite (#755).
+            locked.setOnPreferenceChangeListener((preference, value) -> {
+                if (Boolean.TRUE.equals(value)) Settings.DISABLE_LONG_PRESS_SPEED_LOCK.save(false);
+                return true;
+            });
+            addPreference(locked);
         }
         if (SettingsStatus.disableLongPressQuickShareEnabled) {
             addPreference(new TogglePreference(

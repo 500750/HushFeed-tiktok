@@ -44,8 +44,10 @@ import java.lang.ref.WeakReference;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.WeakHashMap;
 
@@ -165,6 +167,8 @@ public final class LivePipRecord {
     private static int leftRound;
     /** How long after the window grows back each look for a left page's window dialog comes. */
     static final long[] LEFT_DIALOG_CHECKS_MS = {300, 1000, 2500};
+    /** How wide the window was as its arrows moved: the screen's width to every room made meanwhile. */
+    private static final Set<Integer> WINDOW_WIDTHS = new HashSet<>();
     /** What the window's buttons were last laid out for, so a tick that changes nothing sends nothing. */
     private static int shown = HIDDEN;
     private static Rooms shownRooms = NO_ARROWS;
@@ -615,9 +619,18 @@ public final class LivePipRecord {
     /** The window's arrows are moving {@code activity}'s window off {@code page}, the room it shows. */
     private static void noteLeaving(Activity activity, Object page) {
         if (page == null) return;
-        if (leftOn.get() != activity) LEFT_PAGES.clear();
+        if (leftOn.get() != activity) {
+            LEFT_PAGES.clear();
+            WINDOW_WIDTHS.clear();
+        }
         leftOn = new WeakReference<>(activity);
         LEFT_PAGES.put(page, Boolean.TRUE);
+        noteWindowWidth(activity);
+    }
+
+    private static void noteWindowWidth(Activity activity) {
+        int width = activity.getWindow().getDecorView().getWidth();
+        if (width > 0) WINDOW_WIDTHS.add(width);
     }
 
     /**
@@ -632,6 +645,9 @@ public final class LivePipRecord {
         LiveWindowMenu.windowLeft();
         try {
             if (activity == null || leftOn.get() != activity || LEFT_PAGES.isEmpty()) return;
+            // The window may have been resized since the last arrow. At its full size already, the
+            // width it has now is one no video is smaller than.
+            noteWindowWidth(activity);
             WeakReference<Activity> owner = new WeakReference<>(activity);
             int round = ++leftRound;
             for (int i = 0; i < LEFT_DIALOG_CHECKS_MS.length; i++) {
@@ -660,8 +676,9 @@ public final class LivePipRecord {
     }
 
     /**
-     * Takes down the window dialog of each room page the arrows moved off that's still up, unless
-     * the window shows that room again or is small again. The last look forgets the pages.
+     * A look once the window has grown back: takes down the window dialog of each room page the
+     * arrows moved off that's still up, unless the window shows that room again or is small again.
+     * The last look forgets the pages.
      */
     static void takeDownLeftDialogs(Activity activity, int round, boolean last) {
         try {
@@ -672,31 +689,114 @@ public final class LivePipRecord {
             }
             // Small again: the pages wait for the window to grow back once more.
             if (Build.VERSION.SDK_INT >= 24 && activity.isInPictureInPictureMode()) return;
+            growRoomVideos(activity);
             // TikTok takes down the dialog of the room the window grew back into itself, so a
             // look that can't tell which room that is leaves every dialog be.
-            Object current = LiveRecordChip.currentPipPage(activity);
-            String shown = LiveRecordChip.roomKey(LiveRecordChip.roomOf(current));
-            if (shown == null) return;
-            int taken = 0;
-            for (Object page : new ArrayList<>(LEFT_PAGES.keySet())) {
-                if (page == null || page == current || shown.equals(LiveRecordChip.roomKey(LiveRecordChip.roomOf(page)))) continue;
-                Object dialog = LiveUnseenRoomBar.liveWindowDialog(page);
-                if (dialog == null) continue;
-                if (!Boolean.TRUE.equals(Reflect.invoke(dialog, "isShowing"))
-                        && !Boolean.TRUE.equals(Reflect.invoke(dialog, "isAdded"))) continue;
-                Reflect.invoke(dialog, "dismissAllowingStateLoss");
-                taken++;
-            }
-            int pages = LEFT_PAGES.size();
-            if (last) LEFT_PAGES.clear();
-            if (taken > 0) {
-                int count = taken;
-                Logger.printDebug(() -> "LIVE window took down " + count + " window dialog(s) left up by the "
-                        + pages + " room(s) its arrows moved off");
-            }
+            if (dismissLeftDialogs(activity, false) && last) LEFT_PAGES.clear();
         } catch (RuntimeException failure) {
             Logger.printException(() -> "LIVE window couldn't take down a room's window dialog", failure);
         }
+    }
+
+    /**
+     * The room an arrow moved the small window to shows its picture, or has had long enough to
+     * (#413). TikTok shows a LIVE in the small window in a dialog that covers all of it, and only
+     * the room the window opened with has one: the next room plays in the activity's own window,
+     * under the last room's dialog and the last frame in it. So the dialogs of the rooms the
+     * arrows moved off come down, as they do once the window has grown back. With the picture
+     * seen, that of a room the arrows came back to goes too, since what was seen is under it.
+     * Main thread only. Never throws.
+     */
+    public static void nextRoomShown(Activity activity, boolean pictureSeen) {
+        dismissLeftDialogs(activity, pictureSeen);
+    }
+
+    /** Whether a room page the arrows moved off still has its window dialog up. Never throws. */
+    public static boolean leftDialogUp(Activity activity) {
+        try {
+            if (activity == null || leftOn.get() != activity) return false;
+            for (Object page : new ArrayList<>(LEFT_PAGES.keySet())) {
+                if (dialogUp(LiveUnseenRoomBar.liveWindowDialog(page))) return true;
+            }
+        } catch (RuntimeException failure) {
+            Logger.printException(() -> "LIVE window couldn't look for a room's window dialog", failure);
+        }
+        return false;
+    }
+
+    private static boolean dialogUp(Object dialog) {
+        return dialog != null && (Boolean.TRUE.equals(Reflect.invoke(dialog, "isShowing"))
+                || Boolean.TRUE.equals(Reflect.invoke(dialog, "isAdded")));
+    }
+
+    /**
+     * Takes down the window dialog of each room page the arrows moved off that's still up, but for
+     * the room shown now unless {@code shownToo}. TikTok's page forgets a dialog it takes down
+     * itself and only then makes another, so the page forgets this one as well. False when it
+     * can't tell which room is shown, and then every dialog stays. Never throws.
+     */
+    private static boolean dismissLeftDialogs(Activity activity, boolean shownToo) {
+        try {
+            if (activity == null || leftOn.get() != activity) return false;
+            Object current = LiveRecordChip.currentPipPage(activity);
+            String shown = LiveRecordChip.roomKey(LiveRecordChip.roomOf(current));
+            if (shown == null) return false;
+            int taken = 0;
+            for (Object page : new ArrayList<>(LEFT_PAGES.keySet())) {
+                if (page == null) continue;
+                if (!shownToo && (page == current
+                        || shown.equals(LiveRecordChip.roomKey(LiveRecordChip.roomOf(page))))) continue;
+                Object dialog = LiveUnseenRoomBar.liveWindowDialog(page);
+                if (!dialogUp(dialog)) continue;
+                Reflect.invoke(dialog, "dismissAllowingStateLoss");
+                LiveUnseenRoomBar.forgetLiveWindowDialog(page);
+                taken++;
+            }
+            if (taken > 0) {
+                int count = taken;
+                int pages = LEFT_PAGES.size();
+                Logger.printDebug(() -> "LIVE window took down " + count + " window dialog(s) left up by the "
+                        + pages + " room(s) its arrows moved off");
+            }
+            return true;
+        } catch (RuntimeException failure) {
+            Logger.printException(() -> "LIVE window couldn't take down a room's window dialog", failure);
+            return false;
+        }
+    }
+
+    /**
+     * Gives each room the arrows opened in the small window its full size once the window has grown
+     * back (#413). TikTok sizes a guest or co-host room's video from the screen's width, which was
+     * the window's while the room loaded, and it leaves the size alone in the window and after it,
+     * so the room showed at 495x880 px in a corner of a black screen. A video whose layout is as
+     * wide as the window was, in a box that's wider now, takes the box's width and keeps its shape
+     * and its place from the top, which is what the same sum gives at full size.
+     */
+    private static void growRoomVideos(Activity activity) {
+        int grown = 0;
+        for (View video : PictureInPicture.everyVideo(activity.getWindow().getDecorView())) {
+            ViewGroup.LayoutParams params = video.getLayoutParams();
+            if (params == null || params.width <= 0 || params.height <= 0) continue;
+            if (!(video.getParent() instanceof View) || !windowWide(params.width)) continue;
+            int room = ((View) video.getParent()).getWidth();
+            if (room <= params.width * 1.2f) continue;
+            params.height = Math.round(params.height * (float) room / params.width);
+            params.width = room;
+            video.setLayoutParams(params);
+            grown++;
+        }
+        if (grown == 0) return;
+        int count = grown;
+        Logger.printDebug(() -> "LIVE window gave " + count + " room(s) loaded in it their full size, from "
+                + WINDOW_WIDTHS + " px wide");
+    }
+
+    private static boolean windowWide(int width) {
+        for (int window : WINDOW_WIDTHS) {
+            if (Math.abs(window - width) <= 2) return true;
+        }
+        return false;
     }
 
     /** The activity went away, and with it the window TikTok set its buttons on. */
@@ -704,6 +804,7 @@ public final class LivePipRecord {
         PictureInPicture.liveWindowGone(activity);
         if (activity != null && leftOn.get() == activity) {
             LEFT_PAGES.clear();
+            WINDOW_WIDTHS.clear();
             leftOn = new WeakReference<>(null);
         }
         if (activity != theirsOn.get()) return;

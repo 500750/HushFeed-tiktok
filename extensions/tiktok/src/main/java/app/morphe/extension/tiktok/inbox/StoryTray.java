@@ -4,6 +4,7 @@
  */
 package app.morphe.extension.tiktok.inbox;
 
+import android.os.Build;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
@@ -25,12 +26,14 @@ import app.morphe.extension.tiktok.settings.Settings;
  *
  * <p>A circle is resized by scaling it from its top edge, so it never reaches above the tray, and
  * the name under it moves down or up by what the circle gained or lost while keeping its own size.
- * The cell's side and bottom margins take the same difference, so the next circle and the tray's
- * height follow, and the cell stops clipping what now reaches past its old edges. Everything
- * written is put back when the size goes back to TikTok's.
+ * The cell's side and bottom margins take the same difference, so the next circle and a tray that
+ * wraps its cells follow, and the cell stops clipping what now reaches past its old edges and its
+ * padding. The
+ * Inbox's tray has a height TikTok wrote in pixels, which {@link #trayHeight} moves along (#768).
+ * Everything written is put back when the size goes back to TikTok's.
  */
 public final class StoryTray {
-    /** FollowingFeedSkylightProtocol's homepage_follow scene on 48.3.2. */
+    /** FollowingFeedSkylightProtocol's homepage_follow scene on 48.3.3. */
     private static final int FOLLOWING = 2;
     static final String SHOWS_STORIES = "stories";
     static final String SHOWS_LIVES = "lives";
@@ -38,8 +41,11 @@ public final class StoryTray {
     static final String SIZE_LARGE = "large";
     static final float SMALL_SCALE = 0.8f;
     static final float LARGE_SCALE = 1.2f;
-    /** How far a view may start above the circle's bottom edge and still count as under it, in pixels. */
-    private static final int UNDER_SLOP = 2;
+    /** How far a view may start above the bottom edge of a circle this tall and still count as under it. */
+    private static int slop(int height) {
+        // A LIVE's name starts 3 pixels up into its 276 pixel ring.
+        return Math.max(2, height / 20);
+    }
 
     private StoryTray() {
     }
@@ -148,7 +154,16 @@ public final class StoryTray {
         final View circle;
         final int[] margins;
         final List<ViewGroup> unclipped = new ArrayList<>();
+        /** The parents that cut what they draw at their own padding, as TikTok's tile does. */
+        final List<ViewGroup> unpadded = new ArrayList<>();
         final List<View> moved = new ArrayList<>();
+        /**
+         * What TikTok draws inside the circle or over its lower half, sized along with it: a LIVE's
+         * picture, which is a view of its own beside the ring, and its badge.
+         */
+        final List<View> marks = new ArrayList<>();
+        /** What the circle gained in height, or lost, which its name moved by. */
+        int shift;
 
         Sized(View circle, int[] margins) {
             this.circle = circle;
@@ -173,6 +188,19 @@ public final class StoryTray {
         apply(cell);
     }
 
+    /** The size the cells on screen were last given. */
+    private static float applied = 1f;
+
+    /** Sizes the cells already on screen again when the pick changed since, so it needs no new bind. */
+    static void refresh() {
+        float scale = scale();
+        if (scale == applied) return;
+        applied = scale;
+        for (View cell : new ArrayList<>(LISTENING.keySet())) {
+            if (cell != null) apply(cell);
+        }
+    }
+
     static void apply(View cell) {
         try {
             float scale = scale();
@@ -187,6 +215,7 @@ public final class StoryTray {
             if (cell.getWidth() == 0 || cell.getHeight() == 0) return;
             if (sized == null) {
                 View avatar = findAvatar((ViewGroup) cell);
+                if (avatar == null) avatar = findRound((ViewGroup) cell, (ViewGroup) cell);
                 if (avatar == null) {
                     HookStatus.bound("story tray", "no circle in " + cell.getClass().getSimpleName());
                     return;
@@ -214,8 +243,19 @@ public final class StoryTray {
 
         int shift = Math.round((scale - 1f) * circle.getHeight());
         int side = Math.round((scale - 1f) * circle.getWidth() / 2f);
-        int circleBottom = topIn(cell, circle) + circle.getHeight();
+        sized.shift = shift;
+        // A grown circle pushes its name past the cell's own bottom edge, which the list clips.
+        if (shift > 0 && cell.getParent() instanceof ViewGroup) {
+            ViewGroup list = (ViewGroup) cell.getParent();
+            if (list.getClipChildren()) {
+                list.setClipChildren(false);
+                sized.unclipped.add(list);
+            }
+        }
+        int circleTop = topIn(cell, circle);
+        int nameTop = circleTop + circle.getHeight() - slop(circle.getHeight());
         List<View> under = new ArrayList<>();
+        List<View> marks = new ArrayList<>();
         for (View child = circle; child != cell && child.getParent() instanceof ViewGroup;
              child = (View) child.getParent()) {
             ViewGroup parent = (ViewGroup) child.getParent();
@@ -223,10 +263,31 @@ public final class StoryTray {
                 parent.setClipChildren(false);
                 sized.unclipped.add(parent);
             }
+            if (parent.getClipToPadding()) {
+                parent.setClipToPadding(false);
+                sized.unpadded.add(parent);
+            }
             for (int index = 0; index < parent.getChildCount(); index++) {
                 View sibling = parent.getChildAt(index);
-                if (sibling != child && topIn(cell, sibling) >= circleBottom - UNDER_SLOP) under.add(sibling);
+                if (sibling == child) continue;
+                int top = topIn(cell, sibling);
+                if (top >= nameTop) under.add(sibling);
+                else if (sibling.getVisibility() == View.VISIBLE && sibling.getWidth() <= circle.getWidth()
+                        && (top >= circleTop + circle.getHeight() / 2 || inside(cell, sibling, circle))) marks.add(sibling);
             }
+        }
+        for (View view : sized.marks) {
+            if (!marks.contains(view)) unscale(view);
+        }
+        sized.marks.clear();
+        float middle = leftIn(cell, circle) + circle.getWidth() / 2f;
+        for (View view : marks) {
+            // Around the circle's own fixed point, so the mark keeps its place on the ring.
+            view.setPivotX(middle - leftIn(cell, view) - view.getTranslationX());
+            view.setPivotY(circleTop - topIn(cell, view) - view.getTranslationY());
+            view.setScaleX(scale);
+            view.setScaleY(scale);
+            sized.marks.add(view);
         }
         for (View view : sized.moved) {
             if (!under.contains(view)) view.setTranslationY(0f);
@@ -244,14 +305,27 @@ public final class StoryTray {
 
     private static void restore(View cell, Sized sized) {
         SIZED.remove(cell);
-        sized.circle.setScaleX(1f);
-        sized.circle.setScaleY(1f);
+        unscale(sized.circle);
+        for (View view : sized.marks) unscale(view);
         for (View view : sized.moved) view.setTranslationY(0f);
         for (ViewGroup group : sized.unclipped) group.setClipChildren(true);
+        for (ViewGroup group : sized.unpadded) group.setClipToPadding(true);
         ViewGroup.LayoutParams params = cell.getLayoutParams();
         if (params instanceof ViewGroup.MarginLayoutParams) {
             int[] base = sized.margins;
             setMargins(cell, (ViewGroup.MarginLayoutParams) params, base[0], base[1], base[2], base[3], base[4]);
+        }
+    }
+
+    /** Back to its own size, turning and growing around its middle again. */
+    private static void unscale(View view) {
+        view.setScaleX(1f);
+        view.setScaleY(1f);
+        if (Build.VERSION.SDK_INT >= 28) {
+            view.resetPivot();
+        } else {
+            view.setPivotX(view.getWidth() / 2f);
+            view.setPivotY(view.getHeight() / 2f);
         }
     }
 
@@ -270,6 +344,85 @@ public final class StoryTray {
         cell.setLayoutParams(margins);
     }
 
+    /** The height TikTok gave a list that sits in a box of its own inside the tray's row, and the one it has now. */
+    private static final WeakHashMap<View, int[]> BOXED = new WeakHashMap<>();
+
+    /**
+     * The height the Inbox's tray takes for its circles' size (#768). TikTok writes the tray's
+     * height in pixels, its own circle's plus a little, so smaller circles left what they lost as
+     * a gap over the chats and larger ones ran out of room for their names. {@code height} is
+     * TikTok's own for this row. A row that wraps, or holds no resized circle, keeps it.
+     */
+    static int trayHeight(View row, int height) {
+        if (height <= 0 || !(row instanceof ViewGroup) || (SIZED.isEmpty() && BOXED.isEmpty())) return height;
+        ViewGroup group = (ViewGroup) row;
+        if (holdsCircle(group)) return height + gained(group, height);
+        for (int index = 0; index < group.getChildCount(); index++) {
+            View child = group.getChildAt(index);
+            if (!(child instanceof ViewGroup)) continue;
+            if (holdsCircle((ViewGroup) child)) return height + fitBoxed((ViewGroup) child, height);
+            if (BOXED.containsKey(child)) fitBoxed((ViewGroup) child, height);
+        }
+        return height;
+    }
+
+    private static boolean holdsCircle(ViewGroup group) {
+        for (int index = 0; index < group.getChildCount(); index++) {
+            if (SIZED.containsKey(group.getChildAt(index))) return true;
+        }
+        return false;
+    }
+
+    /** Gives a list inside the row's box the same change, and answers what that was. */
+    private static int fitBoxed(ViewGroup list, int height) {
+        ViewGroup.LayoutParams params = list.getLayoutParams();
+        int gained = holdsCircle(list) ? gained(list, height) : 0;
+        if (params == null || params.height <= 0) return gained;
+        int[] known = BOXED.get(list);
+        // Another number than the one written here is TikTok's, so it's what to go back to.
+        int own = known != null && params.height == known[1] ? known[0] : params.height;
+        int fitted = own + gained;
+        if (gained == 0) BOXED.remove(list);
+        else BOXED.put(list, new int[]{own, fitted});
+        if (params.height != fitted) {
+            params.height = fitted;
+            list.setLayoutParams(params);
+        }
+        return gained;
+    }
+
+    /**
+     * What the tray gains with its circles, or loses. It never goes shorter than the circle that
+     * needs the most, or than what a cell with no circle shows.
+     */
+    private static int gained(ViewGroup list, int height) {
+        int circles = Integer.MIN_VALUE;
+        int others = Integer.MIN_VALUE;
+        for (int index = 0; index < list.getChildCount(); index++) {
+            View cell = list.getChildAt(index);
+            if (cell.getVisibility() == View.GONE || cell.getHeight() == 0) continue;
+            Sized sized = SIZED.get(cell);
+            if (sized != null) circles = Math.max(circles, sized.shift);
+            else others = Math.max(others, cell.getTop() + lowest(cell) - height);
+        }
+        if (circles == Integer.MIN_VALUE) return 0;
+        return circles >= 0 ? circles : Math.min(0, Math.max(circles, others));
+    }
+
+    /** How far down a view draws something, from its own top. */
+    private static int lowest(View view) {
+        if (view.getVisibility() != View.VISIBLE || view.getHeight() == 0) return 0;
+        if (!(view instanceof ViewGroup) || ((ViewGroup) view).getChildCount() == 0) return view.getHeight();
+        ViewGroup group = (ViewGroup) view;
+        int lowest = 0;
+        for (int index = 0; index < group.getChildCount(); index++) {
+            View child = group.getChildAt(index);
+            int bottom = lowest(child);
+            if (bottom > 0) lowest = Math.max(lowest, child.getTop() + bottom);
+        }
+        return lowest;
+    }
+
     /** TikTok's avatar view in a tray cell, the ring drawn with it: the first view whose class names an avatar. */
     static View findAvatar(ViewGroup group) {
         for (int index = 0; index < group.getChildCount(); index++) {
@@ -284,13 +437,35 @@ public final class StoryTray {
     }
 
     /**
+     * The circle of a cell with no avatar view, as a LIVE's and the Widget one are: the first square
+     * view at least half as wide as the cell that has a name under it.
+     */
+    private static View findRound(ViewGroup cell, ViewGroup group) {
+        for (int index = 0; index < group.getChildCount(); index++) {
+            View child = group.getChildAt(index);
+            if (child instanceof TextView || child.getVisibility() != View.VISIBLE) continue;
+            int width = child.getWidth();
+            int height = child.getHeight();
+            if (width * 2 >= cell.getWidth() && Math.abs(width - height) * 10 <= width) {
+                List<View> names = new ArrayList<>();
+                collectTextUnder(cell, cell, topIn(cell, child) + height - slop(height), names);
+                if (!names.isEmpty()) return child;
+            }
+            if (child instanceof ViewGroup) {
+                View found = findRound(cell, (ViewGroup) child);
+                if (found != null) return found;
+            }
+        }
+        return null;
+    }
+
+    /**
      * The widest part of the cell that holds the avatar and none of the text under it, so a LIVE
      * label or a badge drawn over the circle grows with it while the name keeps its size.
      */
     private static View circleOf(ViewGroup cell, View avatar) {
-        int avatarBottom = topIn(cell, avatar) + avatar.getHeight();
         List<View> names = new ArrayList<>();
-        collectTextUnder(cell, cell, avatarBottom, names);
+        collectTextUnder(cell, cell, topIn(cell, avatar) + avatar.getHeight() - slop(avatar.getHeight()), names);
         View circle = avatar;
         while (circle.getParent() instanceof ViewGroup && circle.getParent() != cell) {
             ViewGroup parent = (ViewGroup) circle.getParent();
@@ -307,11 +482,11 @@ public final class StoryTray {
         return circle;
     }
 
-    private static void collectTextUnder(ViewGroup cell, ViewGroup group, int bottom, List<View> found) {
+    private static void collectTextUnder(ViewGroup cell, ViewGroup group, int from, List<View> found) {
         for (int index = 0; index < group.getChildCount(); index++) {
             View child = group.getChildAt(index);
-            if (child instanceof TextView && topIn(cell, child) >= bottom - UNDER_SLOP) found.add(child);
-            else if (child instanceof ViewGroup) collectTextUnder(cell, (ViewGroup) child, bottom, found);
+            if (child instanceof TextView && topIn(cell, child) >= from) found.add(child);
+            else if (child instanceof ViewGroup) collectTextUnder(cell, (ViewGroup) child, from, found);
         }
     }
 
@@ -320,6 +495,14 @@ public final class StoryTray {
             if (at == group) return true;
         }
         return false;
+    }
+
+    /** Whether {@code view} lies within the square {@code circle} fills. */
+    private static boolean inside(View cell, View view, View circle) {
+        int left = leftIn(cell, view) - leftIn(cell, circle);
+        int top = topIn(cell, view) - topIn(cell, circle);
+        return view.getWidth() > 0 && left >= 0 && top >= 0 && left + view.getWidth() <= circle.getWidth()
+                && top + view.getHeight() <= circle.getHeight();
     }
 
     /** A view's top inside the cell, from layout alone, so a translation this wrote never counts. */
@@ -331,9 +514,20 @@ public final class StoryTray {
         return top;
     }
 
+    /** A view's left edge inside the cell, from layout alone. */
+    private static int leftIn(View cell, View view) {
+        int left = 0;
+        for (View at = view; at != null && at != cell; at = at.getParent() instanceof View ? (View) at.getParent() : null) {
+            left += at.getLeft();
+        }
+        return left;
+    }
+
     /** Forgets every resized cell, for the tests. */
     static void resetForTests() {
         SIZED.clear();
         LISTENING.clear();
+        BOXED.clear();
+        applied = 1f;
     }
 }

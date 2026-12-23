@@ -46,12 +46,16 @@ import app.morphe.extension.tiktok.speed.PlaybackSpeedPatch;
 import app.morphe.extension.tiktok.wellbeing.SleepTimer;
 import java.lang.ref.WeakReference;
 import java.lang.reflect.Method;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.WeakHashMap;
 
 public final class GestureActions {
+    /** Where the Favorites button sat, per screen size, for when the real one is hidden. */
+    public static final String FAVORITES_PREFS_NAME = "hushfeed_favorites_position";
     private static final Map<Object, CommentControl> COMMENTS = new WeakHashMap<>();
     private GestureActions() {}
 
@@ -125,6 +129,26 @@ public final class GestureActions {
             if (entry.getKey() != owner && entry.getValue().get() == view) entry.getValue().clear();
         }
         HEARTS.put(owner, new WeakReference<>(view));
+    }
+
+    /** Every heart TikTok still holds, for the hold speed's check of where a press landed (#675). */
+    static List<View> hearts() {
+        List<View> views = new ArrayList<>();
+        for (WeakReference<View> heart : HEARTS.values()) {
+            View view = heart.get();
+            if (view != null) views.add(view);
+        }
+        return views;
+    }
+
+    /** Every comment button TikTok still holds, for the same check. */
+    static List<View> commentButtons() {
+        List<View> views = new ArrayList<>();
+        for (CommentControl control : COMMENTS.values()) {
+            View view = control.view.get();
+            if (view != null) views.add(view);
+        }
+        return views;
     }
 
     /**
@@ -300,13 +324,17 @@ public final class GestureActions {
             if (clear ? "normal".equals(when) : "clear".equals(when)) return "default";
         }
         if ("inherit".equals(profile)) return null;
-        Activity activity = Utils.getVisibleActivity();
-        if (!FeedVisibility.isDetailPager(activity)) return null;
+        return openedFromProfile(Utils.getVisibleActivity()) ? profile : null;
+    }
+
+    /** Whether this is a page of videos opened from a profile, by what TikTok's intent says or, failing that, the post. */
+    private static boolean openedFromProfile(Activity activity) {
+        if (!FeedVisibility.isDetailPager(activity)) return false;
         Intent intent = activity.getIntent();
         String from = intent == null ? null : intent.getStringExtra("video_from");
-        if (!TextUtils.isEmpty(from)) return from.startsWith("from_profile") ? profile : null;
+        if (!TextUtils.isEmpty(from)) return from.startsWith("from_profile");
         String source = enterFromOf(CurrentVideoAuthor.getAweme());
-        return "others_homepage".equals(source) || "personal_homepage".equals(source) ? profile : null;
+        return "others_homepage".equals(source) || "personal_homepage".equals(source);
     }
 
     /**
@@ -372,10 +400,105 @@ public final class GestureActions {
      * or with no button bound to it Hushfeed's toast did (#63). The id now only breaks a tie.
      */
     static void openOnScreenComments() {
+        if (trayFolding) return;
         String playing = Reflect.string(CurrentVideoAuthor.getAweme(), "getAid", "aid");
+        View button = onScreen(playing).view;
+        if (button != null && foldTrayOver(button)) {
+            trayFolding = true;
+            openCommentsOnceShown(Utils.getVisibleActivity(), button, SystemClock.uptimeMillis() + TRAY_WAIT_MS);
+            return;
+        }
+        pressOnScreenComments(playing);
+    }
+
+    private static void pressOnScreenComments(String playing) {
         if (!openVisibleComments(playing)) {
             Utils.showToastShort(L10n.t("Comments aren't available for this video"));
         }
+    }
+
+    /** TikTok's own two calls on the stories tray over the Following feed; a test stands in its own. */
+    interface Tray {
+        boolean shown(Object owner);
+        void fold(Object owner);
+    }
+
+    static Tray tray = new Tray() {
+        @Override public boolean shown(Object owner) {
+            return isTrayShown(owner);
+        }
+
+        @Override public void fold(Object owner) {
+            showTray(owner, false);
+        }
+    };
+
+    /** Each stories tray's owner, and the view that holds the tray's feed. */
+    private static final Map<Object, WeakReference<View>> TRAYS = new WeakHashMap<>();
+    /** The Hook status family the tray reports under. */
+    static final String TRAY_FAMILY = "stories tray";
+    /** How long the buttons get to come back once the tray folds, and how often they're looked at. */
+    private static final long TRAY_WAIT_MS = 800;
+    private static final long TRAY_POLL_MS = 50;
+    /** A gesture folded the tray and its press is still to come. */
+    private static boolean trayFolding;
+
+    /** {@code FeedSkylightMaskAssem.onViewCreated}, with the view it puts around the Following feed. */
+    public static void registerTray(Object owner, View view) {
+        TRAYS.put(owner, new WeakReference<>(view));
+    }
+
+    /** Replaced at patch time with TikTok's own answer to whether this tray is open. */
+    public static boolean isTrayShown(Object owner) {
+        return false;
+    }
+
+    /** Replaced at patch time with TikTok's own opening and folding of this tray. */
+    public static void showTray(Object owner, boolean show) {
+    }
+
+    /**
+     * Folds the stories tray open over this button's feed, or answers false when none is. While
+     * the tray is out TikTok hides the buttons of the video under it, and a press of the comment
+     * button there opens nothing (#445).
+     */
+    private static boolean foldTrayOver(View button) {
+        try {
+            for (Map.Entry<Object, WeakReference<View>> entry : TRAYS.entrySet()) {
+                View feed = entry.getValue().get();
+                if (feed == null || !holds(feed, button) || !tray.shown(entry.getKey())) continue;
+                tray.fold(entry.getKey());
+                HookStatus.bound(TRAY_FAMILY, "fold");
+                return true;
+            }
+        } catch (Throwable failure) {
+            HookStatus.threw(TRAY_FAMILY, "fold", failure);
+        }
+        return false;
+    }
+
+    private static boolean holds(View ancestor, View view) {
+        for (ViewParent parent = view.getParent(); parent != null; parent = parent.getParent()) {
+            if (parent == ancestor) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Presses once the button is back on screen. Clear display keeps it hidden, so after the wait
+     * it's pressed either way. A page opened in the meantime ends it.
+     */
+    private static void openCommentsOnceShown(Activity front, View button, long deadline) {
+        Utils.runOnMainThreadDelayed(() -> {
+            if (Utils.getVisibleActivity() == front && !button.isShown()
+                    && SystemClock.uptimeMillis() < deadline) {
+                openCommentsOnceShown(front, button, deadline);
+                return;
+            }
+            trayFolding = false;
+            if (Utils.getVisibleActivity() != front) return;
+            pressOnScreenComments(Reflect.string(CurrentVideoAuthor.getAweme(), "getAid", "aid"));
+        }, TRAY_POLL_MS);
     }
 
     /** Eligibility callback from the native edge-speedup component before its 300 ms timer. */
@@ -476,18 +599,19 @@ public final class GestureActions {
     /**
      * Runs before TikTok's own long press handling. Returning true swallows the gesture,
      * which is what keeps the 2x hold and the quick share sheet from also firing. A double tap
-     * Hushfeed took keeps its second touch: the press is swallowed and nothing else runs.
+     * Hushfeed took keeps its second touch: the press is swallowed and nothing else runs. So is a
+     * press TikTok already plays at the hold speed, which its menu would open over (#780).
      */
     public static boolean onLongPress(MotionEvent event) {
         boolean taken = (event == null ? isTakenDoubleTap() : isTakenDoubleTap(event.getDownTime()))
-                || handleLongPress(edgeSeekDelta(event), sideOf(event));
+                || handleLongPress(edgeSeekDelta(event), sideOf(event)) || RailHold.holdsPress();
         logPress("detector", event == null ? Float.NaN : event.getX(), taken);
         return taken;
     }
 
     /** Ordinary feed cells deliver the saved local DOWN x through their native timer. */
     public static boolean onLongPress(float x) {
-        boolean taken = isTakenDoubleTap() || handleLongPress(edgeSeekDelta(x), sideOf(x));
+        boolean taken = isTakenDoubleTap() || handleLongPress(edgeSeekDelta(x), sideOf(x)) || RailHold.holdsPress();
         logPress("timer", x, taken);
         return taken;
     }
@@ -653,6 +777,24 @@ public final class GestureActions {
         } catch (RuntimeException failure) {
             Logger.printException(() -> "Could not open the search page", failure);
             Utils.showToastShort(L10n.t("Search didn't open. Restart TikTok and try again."));
+            return false;
+        }
+    }
+
+    /**
+     * TikTok's own link to its camera. It opens on a screen of its own over the feed, whether or
+     * not the bottom bar has a Create button (#784).
+     */
+    static final String CAMERA_URI = "snssdk1233://openRecord?shoot_way=direct_shoot&enter_from=homepage_hot";
+
+    /** Opens TikTok's camera. False when TikTok has no screen for the link. */
+    public static boolean openCamera(Activity activity) {
+        try {
+            activity.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(CAMERA_URI))
+                    .setPackage(activity.getPackageName()));
+            return true;
+        } catch (RuntimeException failure) {
+            Logger.printException(() -> "Could not open the camera", failure);
             return false;
         }
     }
@@ -907,6 +1049,21 @@ public final class GestureActions {
         return playingId != null && playingId.equals(screen.control.videoId) ? playing : null;
     }
 
+    /**
+     * Whether the feed in front is on a cell without a comment button, which is a LIVE or an ad.
+     * Halfway into a swipe to one, the post before it is the only button left on screen, so a post
+     * showing less than half of itself doesn't count.
+     */
+    static boolean showsNoPost() {
+        OnScreen screen = onScreen(null);
+        return screen.feedInFront && screen.registeredInFront && (screen.control == null || screen.share < 0.5f);
+    }
+
+    /** Whether the window in front shows no cell of TikTok's feed pager. */
+    static boolean offTheFeed() {
+        return !onScreen(null).feedInFront;
+    }
+
     /** A controller may still report progress for the previous cell after a swipe. */
     public static boolean canChangeSpeed(Object playing, String id) {
         if (photoOrLive(playing)) return false;
@@ -953,6 +1110,8 @@ public final class GestureActions {
         Object owner;
         View view;
         CommentControl control;
+        /** How much of that cell shows, from 0 to 1. */
+        float share;
         /** The window in front shows a cell of TikTok's feed pager, with a button or without. */
         boolean feedInFront;
         /** Some registered button, on screen or not, lives in the window in front. */
@@ -989,6 +1148,7 @@ public final class GestureActions {
             screen.owner = entry.getKey();
             screen.view = view;
             screen.control = entry.getValue();
+            screen.share = share;
             bestInFront = inFront;
             bestShare = share;
             bestPlaying = playing;
@@ -1185,7 +1345,10 @@ public final class GestureActions {
     private static float swipeDownY;
     /** Where the gesture is now, for the direction {@link #allowProfileSwipe} holds. */
     private static float swipeLastX;
-    /** Whether TikTok itself would page during this gesture: its own check answered yes. */
+    /**
+     * Whether a left swipe counts during this gesture: TikTok itself would page (its own check
+     * answered yes), or the video was opened from its author's profile, see {@link #swipesOnProfileVideo}.
+     */
     private static boolean swipePagingOn;
     /** Whether this gesture was held: TikTok said yes and the setting said no. */
     private static boolean swipeHeld;
@@ -1210,13 +1373,13 @@ public final class GestureActions {
         swipeDownTime = event.getDownTime();
         swipeDownX = event.getX();
         swipeDownY = event.getY();
-        swipePagingOn = false;
         swipeHeld = false;
         String action = gestureOverride(Settings.SWIPE_LEFT_WHEN.get(), Settings.SWIPE_LEFT_PROFILE.get());
         if (action == null) action = Settings.SWIPE_LEFT_ACTION.get();
         swipeDefault = "default".equals(action);
         swipeOpener = swipeOpener(action);
-        swipeTracking = swipeOpener != null && onFeedPage(pager);
+        swipePagingOn = swipeOpener != null && swipesOnProfileVideo(pager);
+        swipeTracking = swipeOpener != null && (swipePagingOn || onFeedPage(pager));
         swipeFired = false;
         swipeChild = null;
         if (swipeTracking && pager instanceof ViewGroup) {
@@ -1225,6 +1388,20 @@ public final class GestureActions {
             if (taker != null && !FEED_PAGER.equals(taker.getClass().getName())) swipeChild = new WeakReference<>(taker);
         }
         if (swipeTracking && swipeOpener == swipeCollectionOpener) noteFavoritesPlace();
+    }
+
+    /**
+     * Whether this gesture starts on a video opened from its author's profile, with its comments
+     * closed. TikTok keeps the pager off there for good (DetailFragment.sT on 48.3.3: a
+     * from_profile source and the post's author the account it was opened from), since the profile
+     * is what you just came from, and your own videos have no profile page behind them at all. So
+     * its no says nothing about the swipe, and waiting for a yes left Swipe left on profile
+     * videos doing nothing (#445). An open comment sheet is the one no that still counts.
+     */
+    private static boolean swipesOnProfileVideo(Object pager) {
+        Activity activity = Utils.getVisibleActivity();
+        return openedFromProfile(activity) && currentPage(pager) == 0
+                && !FeedVisibility.isCommentSheetVisible(activity);
     }
 
     /** TikTok extends its seek target above the visible bar, including in Clear display (#445). */
@@ -1347,7 +1524,9 @@ public final class GestureActions {
     /**
      * TikTok's own answer to whether the pager may page, as its check returns it, and the answer
      * the pager gets. TikTok's no stays no: it turns paging off itself on surfaces that aren't
-     * the feed (the Inbox, your own profile), and nothing here pages or opens anything there.
+     * the feed (the Inbox, your own profile), and nothing here pages or opens anything there. A
+     * video opened from its author's profile is the exception ({@link #swipesOnProfileVideo}):
+     * the pager still doesn't page, but the swipe opens what it's set to.
      */
     public static boolean pagingEnabled(Object pager, boolean original) {
         if (!original) return false;
@@ -1388,7 +1567,7 @@ public final class GestureActions {
      * photo carousel for one, keeps the rest from both, so only a swipe nothing else wanted gets
      * this far. With Swipe left set to comments or to a collection, a clearly sideways move toward
      * the profile from the feed page opens the video's comments or TikTok's collections popup, once
-     * a swipe, where TikTok itself would page. A drag that started on a view that drags sideways
+     * a swipe, where TikTok itself would page or on a video opened from its author's profile. A drag that started on a view that drags sideways
      * itself (the stories tray on Following) opens nothing, even past that view's end (#445).
      */
     public static void onMainPagerTouch(Object pager, MotionEvent event) {
@@ -1434,9 +1613,9 @@ public final class GestureActions {
     static final String FAVORITE_SERVICE = "com.ss.android.ugc.aweme.favorites.service.IFavoriteService";
     static final String ACCOUNT_SERVICE = "com.ss.android.ugc.aweme.IAccountUserService";
     /** The view TikTok's own long press on Favorites places its popup beside (i_0 on 47.9.3). */
-    static final String[] FAVORITE_POPUP_ANCHOR_IDS = {"48.3.2:jtw"};
+    static final String[] FAVORITE_POPUP_ANCHOR_IDS = {"48.3.3:jtw"};
     /** The Favorites button itself, for a cell where that view isn't laid out. */
-    static final String[] FAVORITE_BUTTON_IDS = {"48.3.2:jv0"};
+    static final String[] FAVORITE_BUTTON_IDS = {"48.3.3:jv0"};
     static final ResourceIdCache ANCHOR_IDS = new ResourceIdCache();
     /** What TikTok's feed calls itself when it opens the popup with no cell to ask. */
     static final String FEED_ENTER_FROM = "homepage_hot";
@@ -1552,7 +1731,7 @@ public final class GestureActions {
         if (favorites == null && cell != null) favorites = laidOut(cell, FAVORITE_BUTTON_IDS);
         Context context = button == null ? Utils.getContext() : button.getContext();
         SharedPreferences saved = context == null ? null
-                : context.getSharedPreferences("hushfeed_favorites_position", Context.MODE_PRIVATE);
+                : context.getSharedPreferences(FAVORITES_PREFS_NAME, Context.MODE_PRIVATE);
         String layout = width + "x" + height + ".";
         if (favorites != null && showing(favorites, cell)) {
             int[] place = placeOf(favorites);

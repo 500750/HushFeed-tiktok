@@ -72,10 +72,18 @@ final class GlassVideoBlur {
     static final int STILL_SAMPLES = 10;
     /** How long a found video is trusted before the window is searched again. */
     static final long FIND_MS = 1000;
+    /** The soonest the loop looks again, while a copy it asked for hasn't been answered yet. */
+    static final long SOONEST_MS = 16;
     /** Failed reads in a row before the blur gives the pill back to the plain glass for a while. */
     static final int MAX_FAILURES = 3;
     /** How long the plain glass stays after those failures. */
     static final long RETRY_MS = 3000;
+    /**
+     * How long the loop waits for a comment sheet that isn't on screen before it stops. TikTok
+     * keeps the closed sheet in the window, shown, below the screen, and one that's opening is
+     * still down there when its first height comes in.
+     */
+    static final long AWAY_MS = 1000;
     /** The blur's size in dp, at the pill's own size, for the standard strength. */
     static final float BLUR_DP = 10f;
 
@@ -163,6 +171,7 @@ final class GlassVideoBlur {
         return !banner && toggle == Settings.GLASS_SHEETS;
     }
     private final Rect pillInWindow = new Rect();
+    private final Rect inSight = new Rect();
     private final int[] spot = new int[2];
     private final Runnable tick = this::tick;
     private final ViewTreeObserver.OnWindowFocusChangeListener focus = this::focused;
@@ -182,6 +191,8 @@ final class GlassVideoBlur {
     private long lastRead;
     private long lastFind;
     private long retryAt;
+    /** When the comment sheet was first seen off the screen, or -1 while it's on it. */
+    private long awaySince = -1;
     private Source source;
     /** The last state written to the debug log, so each change is logged once. */
     private String state;
@@ -205,9 +216,12 @@ final class GlassVideoBlur {
         this.banner = toggle == Settings.GLASS_FEED_TABS;
     }
 
-    /** True while this blur's switch is on, Hushfeed isn't paused and the phone can draw it. */
+    /**
+     * True while this blur's switch is on, Hushfeed isn't paused and the phone can draw it. The
+     * comment sheet's also runs for Comment sheet blur alone (#792).
+     */
     boolean on() {
-        return supported() && toggle.get();
+        return supported() && (toggle.get() || commentSheet() && GlassSheets.commentBlur() > 0);
     }
 
     /** True where this build can draw the blur: RenderEffect starts with Android 12. */
@@ -355,9 +369,8 @@ final class GlassVideoBlur {
         if (capturing && banner) return;
         Bitmap photo = commentSheet() ? GlassSheets.activePhoto(view) : null;
         if (photo == null) {
-            bar = new WeakReference<>(view);
-            watch(view);
-            start(view);
+            // A closed comment sheet can still draw, below the screen, with nothing to read for.
+            if (!commentSheet() || inSight(view)) begin(view);
         } else if (running || hasFrame) {
             release();
         }
@@ -368,7 +381,8 @@ final class GlassVideoBlur {
                 ? viewsBehind(view, pillWindow) : null;
         if (frame == null && (behind == null || behind.isEmpty())) return;
         if (painter == null) painter = new Painter();
-        float blur = forBar ? blurDp(Settings.GLASS_BLUR_STRENGTH.get()) : BLUR_DP;
+        float blur = forBar ? blurDp(Settings.GLASS_BLUR_STRENGTH.get())
+                : commentSheet() ? GlassSheets.commentBlurDp() : BLUR_DP;
         Rect crop = photo == null ? null : centerCrop(pill, photo.getWidth(), photo.getHeight());
         painter.draw(canvas, frame, crop, pill, radius, blur * density, forBar && GlassRefraction.wanted(), density,
                 behind, toPill);
@@ -497,7 +511,48 @@ final class GlassVideoBlur {
         if (running || !on()) return;
         bar = new WeakReference<>(view);
         running = true;
+        awaySince = -1;
         view.postOnAnimation(tick);
+    }
+
+    /**
+     * The comment sheet behind {@code view} is opening. Its background isn't drawn again for that,
+     * so the loop starts here, or the photo under it is drawn in.
+     */
+    void opening(View view) {
+        if (!on()) return;
+        // A loop still going since the last close counts from here, or it would take the sheet for
+        // closed while it's on its way up.
+        awaySince = -1;
+        if (GlassSheets.activePhoto(view) != null) view.invalidate();
+        else begin(view);
+    }
+
+    /** Starts the loop for a comment sheet found on screen with none going. Cheap on every layout. */
+    void resume(View view) {
+        if (running || !on() || !inSight(view) || GlassSheets.activePhoto(view) != null) return;
+        begin(view);
+    }
+
+    private void begin(View view) {
+        bar = new WeakReference<>(view);
+        watch(view);
+        start(view);
+    }
+
+    /** True when any of {@code view} is inside its window and every parent it's cut to. */
+    private boolean inSight(View view) {
+        return view.getGlobalVisibleRect(inSight);
+    }
+
+    /** Whether a comment sheet has been off the screen long enough to be closed. */
+    private boolean parked(View view, long now) {
+        if (inSight(view)) {
+            awaySince = -1;
+            return false;
+        }
+        if (awaySince < 0) awaySince = now;
+        return now - awaySince >= AWAY_MS;
     }
 
     private void watch(View view) {
@@ -531,9 +586,34 @@ final class GlassVideoBlur {
             running = false;
             return;
         }
-        long wait = still >= STILL_SAMPLES ? STILL_MS : SAMPLE_MS;
-        if (!copying && now >= retryAt && now - lastRead >= wait) read(view, now);
-        view.postOnAnimation(tick);
+        if (commentSheet() && parked(view, now)) {
+            // Closed: nothing stays behind it, and the next video never opens under this one's picture.
+            boolean shown = hasFrame;
+            running = false;
+            release();
+            if (shown) view.invalidate();
+            return;
+        }
+        if (awaySince >= 0) {
+            view.postDelayed(tick, SAMPLE_MS);
+            return;
+        }
+        if (!copying && now >= retryAt && now - lastRead >= pause()) read(view, now);
+        view.postDelayed(tick, untilNextRead(now));
+    }
+
+    private long pause() {
+        return still >= STILL_SAMPLES ? STILL_MS : SAMPLE_MS;
+    }
+
+    /**
+     * How long the loop can sleep. It woke on every frame the screen drew, 120 times a second on
+     * a fast one, to read 20 times, and 60 times for each read once the picture had stopped
+     * (#759). Never past {@link #STILL_MS}, so it still ends soon after the bar goes.
+     */
+    private long untilNextRead(long now) {
+        long due = Math.max(lastRead + pause(), retryAt);
+        return Math.max(SOONEST_MS, Math.min(STILL_MS, due - now));
     }
 
     private boolean goOn(View view) {
@@ -552,7 +632,9 @@ final class GlassVideoBlur {
             still = 0;
         }
         if (source == null || now - lastFind >= FIND_MS) {
-            source = finder.find(view);
+            Source found = finder.find(view);
+            // The same video found again keeps the bitmap it's read into.
+            if (found == null || !found.equals(source)) source = found;
             lastFind = now;
         }
         Source video = source;
@@ -679,6 +761,15 @@ final class GlassVideoBlur {
         return sampleSize(bounds.width(), bounds.height());
     }
 
+    /** Whole-frame copies made since the process started, for the tests. */
+    static int framesMade;
+
+    /** The bitmap a source copies the whole video into, made on its first read and kept with it. */
+    private static Bitmap newFrame(int[] size) {
+        framesMade++;
+        return Bitmap.createBitmap(size[0], size[1], Bitmap.Config.ARGB_8888);
+    }
+
     private static final Paint STRIP_PAINT = new Paint(Paint.FILTER_BITMAP_FLAG);
 
     /** Draws the part {@code from} of {@code frame} over all of {@code into}, smoothed. */
@@ -703,14 +794,25 @@ final class GlassVideoBlur {
         private final SurfaceView view;
         private final Surface surface;
         private final Rect bounds;
-        private final Bitmap frame;
+        private final int[] size;
+        private Bitmap frame;
 
         LayerSource(SurfaceView view, Surface surface, Rect bounds, int width, int height) {
             this.view = view;
             this.surface = surface;
             this.bounds = bounds;
-            int[] size = sampleSize(width, height);
-            frame = Bitmap.createBitmap(size[0], size[1], Bitmap.Config.ARGB_8888);
+            size = sampleSize(width, height);
+        }
+
+        @Override public boolean equals(Object other) {
+            if (!(other instanceof LayerSource)) return false;
+            LayerSource that = (LayerSource) other;
+            return view == that.view && surface == that.surface && bounds.equals(that.bounds)
+                    && Arrays.equals(size, that.size);
+        }
+
+        @Override public int hashCode() {
+            return bounds.hashCode();
         }
 
         @Override public Rect bounds() {
@@ -718,11 +820,11 @@ final class GlassVideoBlur {
         }
 
         @Override public int bufferWidth() {
-            return frame.getWidth();
+            return size[0];
         }
 
         @Override public int bufferHeight() {
-            return frame.getHeight();
+            return size[1];
         }
 
         @Override public boolean current() {
@@ -732,6 +834,7 @@ final class GlassVideoBlur {
         }
 
         @Override public void read(Rect from, Bitmap into, Done done) {
+            if (frame == null) frame = newFrame(size);
             PixelCopy.request(surface, frame, result -> {
                 boolean copied = result == PixelCopy.SUCCESS;
                 if (copied) copyStrip(frame, from, into);
@@ -792,7 +895,8 @@ final class GlassVideoBlur {
     private static final class TextureSource implements Source {
         private final TextureView view;
         private final Rect bounds;
-        private final Bitmap frame;
+        private final int[] size;
+        private Bitmap frame;
 
         /** Set once PixelCopy has failed that many times on a TextureView whose getBitmap then worked. */
         static boolean copyRefused;
@@ -804,8 +908,16 @@ final class GlassVideoBlur {
         TextureSource(TextureView view, Rect bounds) {
             this.view = view;
             this.bounds = bounds;
-            int[] size = frameSize(bounds);
-            frame = Bitmap.createBitmap(size[0], size[1], Bitmap.Config.ARGB_8888);
+            size = frameSize(bounds);
+        }
+
+        @Override public boolean equals(Object other) {
+            return other instanceof TextureSource && view == ((TextureSource) other).view
+                    && bounds.equals(((TextureSource) other).bounds);
+        }
+
+        @Override public int hashCode() {
+            return bounds.hashCode();
         }
 
         /** A Surface on the view's SurfaceTexture, made once per texture, or null when it has none. */
@@ -825,11 +937,11 @@ final class GlassVideoBlur {
         }
 
         @Override public int bufferWidth() {
-            return frame.getWidth();
+            return size[0];
         }
 
         @Override public int bufferHeight() {
-            return frame.getHeight();
+            return size[1];
         }
 
         @Override public boolean current() {
@@ -841,6 +953,7 @@ final class GlassVideoBlur {
                 done.done(false);
                 return;
             }
+            if (frame == null) frame = newFrame(size);
             if (copyRefused || !textureCopy.request(view, frame, result -> {
                 if (result == PixelCopy.SUCCESS) {
                     refusals = 0;

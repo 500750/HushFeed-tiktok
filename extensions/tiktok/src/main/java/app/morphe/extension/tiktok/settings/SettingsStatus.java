@@ -111,6 +111,7 @@ public class SettingsStatus {
     public static boolean originalAudioEnabled = false;
     public static boolean pictureInPictureEnabled = false;
     public static boolean resumeVideoAfterScrollEnabled = false;
+    public static boolean keepForYouListEnabled = false;
     public static boolean videoCoverDelayEnabled = false;
     public static boolean externalBrowserEnabled = false;
     public static boolean alwaysShowPublishDateEnabled = false;
@@ -186,14 +187,18 @@ public class SettingsStatus {
     public static boolean pinMoreChatsEnabled = false;
     public static boolean unreadCountsEnabled = false;
     public static boolean messageTimesEnabled = false;
+    public static boolean seenTimesEnabled = false;
     public static boolean keepChatPlaceEnabled = false;
     public static boolean activityLogEnabled = false;
+    public static boolean blockNoticesEnabled = false;
     public static boolean videoFitEnabled = false;
     public static boolean refreshRateEnabled = false;
     public static boolean cameraBrightnessEnabled = false;
     public static boolean galleryVideoPreviewEnabled = false;
+    public static boolean pausedVideoButtonsEnabled = false;
     public static boolean effectDeviceSpoofEnabled = false;
     public static boolean gameLiveDeviceEnabled = false;
+    public static boolean broadcastQualityEnabled = false;
     public static boolean launcherShortcutsEnabled = false;
     public static boolean firstLaunchSetupEnabled = false;
     public static boolean duetStitchEnabled = false;
@@ -636,6 +641,10 @@ public class SettingsStatus {
         resumeVideoAfterScrollEnabled = true;
     }
 
+    public static void enableKeepForYouList() {
+        keepForYouListEnabled = true;
+    }
+
     public static void enableVideoCoverDelay() {
         videoCoverDelayEnabled = true;
     }
@@ -826,6 +835,10 @@ public class SettingsStatus {
         galleryVideoPreviewEnabled = true;
     }
 
+    public static void enablePausedVideoButtons() {
+        pausedVideoButtonsEnabled = true;
+    }
+
     public static void enableCameraBrightness() {
         cameraBrightnessEnabled = true;
     }
@@ -836,6 +849,10 @@ public class SettingsStatus {
 
     public static void enableGameLiveDevice() {
         gameLiveDeviceEnabled = true;
+    }
+
+    public static void enableBroadcastQuality() {
+        broadcastQualityEnabled = true;
     }
 
     public static void enableLauncherShortcuts() {
@@ -896,6 +913,11 @@ public class SettingsStatus {
         messageTimesEnabled = true;
     }
 
+    /** The Inbox's Seen line and both ways TikTok learns of a read were found and hooked (#754). */
+    public static void enableSeenTimes() {
+        seenTimesEnabled = true;
+    }
+
     /** The chat list's move to its newest message was found and hooked (#503). */
     public static void enableKeepChatPlace() {
         keepChatPlaceEnabled = true;
@@ -904,6 +926,11 @@ public class SettingsStatus {
     /** TikTok's reads of a response of activity statuses were found and hooked (#594). */
     public static void enableActivityLog() {
         activityLogEnabled = true;
+    }
+
+    /** TikTok's writer of a contact and its reader of a profile's answer were found and hooked (#550). */
+    public static void enableBlockNotices() {
+        blockNoticesEnabled = true;
     }
 
     public static void enableCommentTools() {
@@ -1088,6 +1115,13 @@ public class SettingsStatus {
 
     public static void enableFeedTextSize() {
         feedTextSizeEnabled = true;
+    }
+
+    /** Hide caption extras found where TikTok finishes a caption on this build and hooked it. */
+    public static boolean hideCaptionExtrasEnabled = false;
+
+    public static void enableHideCaptionExtras() {
+        hideCaptionExtrasEnabled = true;
     }
 
     /** Hide video overlays found the Footnotes banner's gate on this build and hooked it. */
