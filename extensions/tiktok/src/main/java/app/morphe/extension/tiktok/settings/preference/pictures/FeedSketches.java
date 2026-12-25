@@ -364,6 +364,14 @@ final class FeedSketches {
         if (!on) p.text(4, TABS - 4, 24, p.accent);
     }
 
+    /** The small line under the caption that says a video holds AI media, then none. */
+    static void hideAiLabel(Phone p, boolean on) {
+        feed(p, USUAL, 0);
+        if (on) return;
+        p.circle(5.4f, TABS - 4, 1.4f, p.accent);
+        p.text(9, TABS - 4, 32, p.accent);
+    }
+
     static void hideBottomBarLine(Phone p, boolean on) {
         feed(p, USUAL, 0);
         if (!on) p.rect(0, TABS - 0.6f, WIDTH, TABS + 0.6f, 0, p.accent);
@@ -554,6 +562,27 @@ final class FeedSketches {
         p.circle(72, 110, 2.6f, p.line);
         p.circle(72, 119, 2.6f, p.line);
         p.text(4, 132, 52, p.line);
+        p.tabBar();
+        p.navigationBar();
+    }
+
+    /** A tall video with all of its black under it, then with half above and half below. */
+    static void centerTallVideos(Phone p, boolean on) {
+        float gap = 16;
+        float top = STATUS + (on ? gap / 2 : 0);
+        float bottom = TABS - (on ? gap / 2 : gap);
+        p.rect(0, 0, WIDTH, TABS, 0, p.screen);
+        p.rect(0, top, WIDTH, bottom, 0, p.soft);
+        if (on) {
+            p.outline(0, top, WIDTH, bottom, 0, 1, p.accent);
+        } else {
+            p.outline(0, bottom, WIDTH, TABS, 0, 1, p.accent);
+        }
+        p.play(WIDTH / 2f, (top + bottom) / 2, 7, p.line);
+        p.statusBar(p.line);
+        p.circle(72, 94, 2.6f, p.line);
+        p.circle(72, 103, 2.6f, p.line);
+        p.text(4, bottom - 10, 52, p.line);
         p.tabBar();
         p.navigationBar();
     }

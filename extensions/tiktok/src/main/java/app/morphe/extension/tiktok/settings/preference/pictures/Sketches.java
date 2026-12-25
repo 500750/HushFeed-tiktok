@@ -96,6 +96,7 @@ public final class Sketches {
         toggle("hide_location_labels", FeedSketches::hidePlaceTag);
         toggle("hide_creation_tags", FeedSketches::hideEffectTag);
         toggle("hide_title_tags", FeedSketches::hideTitleTag);
+        toggle("hide_ai_label", FeedSketches::hideAiLabel);
         toggle("hide_event_badge", FeedSketches::hideEventBadge);
         toggle("hide_inserted_cards", FeedSketches::hideInsertedCards);
         toggle("hide_homepage_coin", FeedSketches::hideFloatingPromotions);
@@ -131,6 +132,7 @@ public final class Sketches {
         toggle("show_seekbar_thumbnail", FeedSketches::seekbarThumbnail);
         toggle("fit_video_to_screen", FeedSketches::fitVideo);
         toggle("fill_video_to_screen", FeedSketches::fillVideo);
+        toggle("center_tall_videos", FeedSketches::centerTallVideos);
         toggle("shift_wide_videos", FeedSketches::shiftWideVideos);
         toggle("wide_video_backdrop", FeedSketches::wideVideoBackdrop);
         toggle("hold_speed_slide", FeedSketches::holdSpeedSlide);
@@ -174,6 +176,7 @@ public final class Sketches {
         toggle("dark_quick_favorites", PageSketches::darkFavoritesPopup);
         toggle("hide_profile_rewards_shortcut", PageSketches::hideRewardsShortcut);
         toggle("hide_profile_thoughts", PageSketches::hideThoughts);
+        toggle("hide_profile_photo_plus", PageSketches::hidePhotoPlus);
         toggle("enable_thoughts", PageSketches::turnOnThoughts);
         toggle("profile_background", PageSketches::profileBackground);
         toggle("hide_ai_cast", PageSketches::hideAiCast);

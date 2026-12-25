@@ -1733,7 +1733,8 @@ public class LivePanelThemeTest {
         Settings.DARK_LIVE_PANELS.save(true);
         try {
             for (boolean amoled : new boolean[] {true, false}) {
-                AmoledThemeForTests.use(0xFF000000, amoled);
+                Settings.AMOLED_DARK_MODE.save(amoled);
+                AmoledThemeForTests.use(0xFF000000);
                 FrameLayout root = new FrameLayout(dark);
                 android.widget.LinearLayout sheet = new android.widget.LinearLayout(dark);
                 RankListDialog daily = ranking(root, sheet);
@@ -1768,7 +1769,8 @@ public class LivePanelThemeTest {
                 assertEquals("its name stays lit", Color.WHITE, lateName.getCurrentTextColor());
             }
             // A color of its own picked for AMOLED dark mode is the sheet's color too.
-            AmoledThemeForTests.use(0xFF101820, true);
+            Settings.AMOLED_DARK_MODE.save(true);
+            AmoledThemeForTests.use(0xFF101820);
             FrameLayout root = new FrameLayout(dark);
             android.widget.LinearLayout sheet = new android.widget.LinearLayout(dark);
             RankListDialog daily = ranking(root, sheet);
@@ -1777,6 +1779,7 @@ public class LivePanelThemeTest {
             assertEquals(0xFF101820, ((GradientDrawable) sheet.getBackground()).getColor().getDefaultColor());
         } finally {
             AmoledThemeForTests.reset();
+            Settings.AMOLED_DARK_MODE.resetToDefault();
         }
     }
 
@@ -1873,7 +1876,8 @@ public class LivePanelThemeTest {
     @Test public void theFanClubsWideFillsAreBlackWithAmoledDarkModeOn() {
         Settings.DARK_LIVE_PANELS.save(true);
         try {
-            AmoledThemeForTests.use(0xFF000000, true);
+            Settings.AMOLED_DARK_MODE.save(true);
+            AmoledThemeForTests.use(0xFF000000);
             FrameLayout root = new FrameLayout(dark);
             CardView card = new CardView(dark);
             card.setCardBackgroundColor(Color.WHITE);
@@ -1897,6 +1901,42 @@ public class LivePanelThemeTest {
             assertEquals("a tile on it", LivePanelTheme.DARK_FILL, tile.getCardBackgroundColor().getDefaultColor());
         } finally {
             AmoledThemeForTests.reset();
+            Settings.AMOLED_DARK_MODE.resetToDefault();
+        }
+    }
+
+    /** On its side, or on a tablet, the fan club stands beside the LIVE in a window it doesn't fill. */
+    @Test public void aFanClubNarrowerThanItsWindowIsBlackWithAmoledDarkModeOnToo() {
+        Settings.DARK_LIVE_PANELS.save(true);
+        try {
+            Settings.AMOLED_DARK_MODE.save(true);
+            AmoledThemeForTests.use(0xFF000000);
+            FrameLayout root = new FrameLayout(dark);
+            FrameLayout box = new FrameLayout(dark);
+            CardView card = new CardView(dark);
+            card.setCardBackgroundColor(Color.WHITE);
+            CardView tile = new CardView(dark);
+            tile.setCardBackgroundColor(Color.WHITE);
+            card.addView(tile, new FrameLayout.LayoutParams(100, 100));
+            FrameLayout.LayoutParams side = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 300);
+            side.leftMargin = 60;
+            box.addView(card, side);
+            root.addView(box, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 300));
+            FansClubPanel panel = new FansClubPanel();
+            panel.overlay = OVERLAY;
+            panel.dialog = dialogWith(root);
+            // The LIVE shows beside the panel, so its window paints nothing itself.
+            panel.dialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+
+            LivePanelTheme.darkLivePanel(panel, LayoutInflater.from(dark));
+            layOut(panel.dialog.getWindow().getDecorView());
+            nextFrame(panel.dialog);
+            assertTrue(card.getWidth() > 0 && card.getWidth() < root.getWidth());
+            assertEquals(Color.BLACK, card.getCardBackgroundColor().getDefaultColor());
+            assertEquals("a tile on it", LivePanelTheme.DARK_FILL, tile.getCardBackgroundColor().getDefaultColor());
+        } finally {
+            AmoledThemeForTests.reset();
+            Settings.AMOLED_DARK_MODE.resetToDefault();
         }
     }
 
