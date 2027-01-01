@@ -16,9 +16,11 @@ import app.morphe.util.addInstructionsWithLabels
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patches.tiktok.misc.settings.configurableBytecodePatch as bytecodePatch
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
+import app.morphe.patches.tiktok.misc.absettings.hookAppAbFloatBoundary
 import app.morphe.patches.tiktok.misc.absettings.hookAppAbIntBoundary
 import app.morphe.patches.tiktok.misc.extension.sharedExtensionPatch
 import app.morphe.patches.tiktok.misc.settings.SettingsStatusLoadFingerprint
+import app.morphe.patches.tiktok.misc.settings.isTikTokLite
 import app.morphe.patches.tiktok.misc.settings.settingsPatch
 import app.morphe.patches.tiktok.misc.theme.declaredVersions
 import app.morphe.patches.tiktok.shared.requireLocals
@@ -28,6 +30,7 @@ import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 
 private const val EXTENSION_CLASS_DESCRIPTOR = "Lapp/morphe/extension/tiktok/seekbar/SeekbarPatch;"
+private const val SEEKBAR_SMOOTH_DESCRIPTOR = "Lapp/morphe/extension/tiktok/seekbar/SeekbarSmooth;"
 
 /**
  * Answers TikTok's progress bar predicate yes for a video while Show the progress bar is on, and
@@ -96,15 +99,34 @@ val showSeekbarPatch = bytecodePatch(
     description = "Shows the progress bar on videos where TikTok hides it, so you can see how " +
         "long a video is and skip around. On by default. Turn it off in Hushfeed settings > " +
         "Playback, where you can also show the time beside the bar or give it a bigger handle. " +
-        "Seek bars for video stories and sound previews are there too.",
+        "Seek bars for video stories and sound previews are there too. TikTok Lite gets its thin " +
+        "bar along the bottom of every video, and the time over it.",
     default = true,
 ) {
     category("Playback")
     dependsOn(settingsPatch, sharedExtensionPatch)
 
-    compatibleWith(*AppCompatibilities.tiktok())
+    compatibleWith(*AppCompatibilities.tiktokAndLite())
 
     execute {
+        // TikTok Lite has none of TikTok's bar code, only its video cell's thin bar (#860). The
+        // switch and time rows are TikTok's; the other extras' rows need flags Lite never sets.
+        if (isTikTokLite(packageMetadata.packageName)) {
+            installLiteSeekbar()
+            SettingsStatusLoadFingerprint.method.addInstruction(
+                0,
+                "invoke-static {}, " +
+                    "Lapp/morphe/extension/tiktok/settings/SettingsStatus;->enableShowSeekbar()V",
+            )
+            SettingsStatusLoadFingerprint.method.addInstruction(
+                0,
+                "invoke-static {}, " +
+                    "Lapp/morphe/extension/tiktok/settings/SettingsStatus;->enableLiteSeekbarTime()V",
+            )
+            return@execute
+        }
+
+
         // Checked before the first write: the predicate's injection writes v0 and then falls
         // into TikTok's own first instruction, so v0 has to be a local rather than p0.
         ShouldShowProgressBarFingerprint.method.requireLocals("Show the progress bar", 1)
@@ -173,6 +195,13 @@ val showSeekbarPatch = bytecodePatch(
                 bar.methods.named(showType.barStyle()).barStyleHook(),
                 mutableClassDefBy(event.definingClass).methods.named(event).progressTickHook(),
             )
+        }
+
+        // The smooth progress bar (#777), a switch that starts off. TikTok glides its bar between
+        // reports while the App AB float opt_progress_animation is above 0; the float getter's
+        // answer passes the extension, which raises TikTok's default -1 to a 1dp step.
+        extra("the smooth progress bar", "enableSeekbarSmooth") {
+            listOf({ hookAppAbFloatBoundary(SEEKBAR_SMOOTH_DESCRIPTOR, "progressAnimation") })
         }
 
         // The seek bar on video stories (#72), a switch that starts off. The story cell reports

@@ -10,16 +10,11 @@ pluginManagement {
         // Local plugin artifacts are useful while developing the plugin, but they must never
         // silently override the reviewed repositories used for a release build.
         if (allowLocalPlugins) mavenLocal()
+        // The settings plugin comes from the Plugin Portal and the patcher from Maven Central, so no
+        // GitHub Packages token is needed. The plugin still adds that registry to the projects when
+        // gpr.user and gpr.key (or GITHUB_ACTOR and GITHUB_TOKEN) are both set, after Maven Central.
         gradlePluginPortal()
         google()
-        maven {
-            name = "GitHubPackages"
-            url = uri("https://maven.pkg.github.com/MorpheApp/registry")
-            credentials {
-                username = providers.gradleProperty("gpr.user").getOrElse(System.getenv("GITHUB_ACTOR"))
-                password = providers.gradleProperty("gpr.key").getOrElse(System.getenv("GITHUB_TOKEN"))
-            }
-        }
         // baksmali and smali come from a source build, resolved as com.github.MorpheApp.smali
         // rather than from Maven Central. The comment used to name iBotPeaches/smali, which the
         // build stopped using when the patches plugin switched forks at 1.3.2.
@@ -35,11 +30,12 @@ pluginManagement {
 // The settings classpath brings Bouncy Castle 1.80.2, by way of the patcher's 1.77 pin, the
 // plugin's own 1.77 (its bundle signer, which this build never hands a key: see buildAndroid in
 // patches/build.gradle.kts) and the 1.80.2 that AGP 9.5.3's build tools (sdk-common 32.5.3,
-// apkzlib and builder 9.5.3) ask for: 1.77 is inside all seven advisories (CVE-2025-8916 1.44 to
-// 1.78, CVE-2026-5588 1.67 to 1.83 apart from 1.80.2 and 1.81.1, CVE-2025-14813, CVE-2026-0636
-// fixed in 1.84, CVE-2026-8763, CVE-2026-13506 fixed in 1.85, CVE-2026-97873 fixed in 1.86), and
-// 1.80.2 is inside CVE-2026-8763, CVE-2026-13506 and CVE-2026-97873 (GitHub's advisory database
-// also lists its bcpkix inside CVE-2026-5588, which NVD's ranges leave out).
+// apkzlib and builder 9.5.3) ask for: 1.77 is inside all nine advisories (CVE-2025-8916 1.44 to
+// 1.78, CVE-2026-5588 1.67 to 1.83 apart from 1.80.2 and 1.81.1, CVE-2026-5598 1.71 up to 1.80.2,
+// CVE-2025-14813, CVE-2026-0636 fixed in 1.84, CVE-2026-8763, CVE-2026-12860, CVE-2026-13506
+// fixed in 1.85, CVE-2026-97873 fixed in 1.86), and 1.80.2 is inside CVE-2026-8763,
+// CVE-2026-12860, CVE-2026-13506 and CVE-2026-97873 (GitHub's advisory database also lists its
+// bcpkix inside CVE-2026-5588, which NVD's ranges leave out).
 // :patches and :extensions:tiktok each force their own graphs to
 // the reviewed release, but neither reaches this one: a force on a project configuration cannot
 // touch the classpath the plugins themselves resolve on, and that classpath is where the

@@ -12,6 +12,10 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
+import android.net.NetworkRequest;
 import android.os.Build;
 import android.os.SystemClock;
 import android.text.TextUtils;
@@ -23,6 +27,7 @@ import java.util.Calendar;
 import java.util.Date;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -53,9 +58,18 @@ import app.morphe.extension.tiktok.settings.Settings;
  *
  * <p>Nothing goes out because a setting changed. Turning the switch on, or moving the time, after
  * today's time has passed makes tomorrow the first day; Send it now is there for today.
+ *
+ * <p>Message every chat with a streak (#626) adds the chats TikTok's own contacts file says have one
+ * to the ones entered. The day's first send reads the list, and it stands for the day: the retries,
+ * the alarm and the settings row all work from the same names. Each of those chats goes through the
+ * same journal, so it gets the one message a day an entered chat gets.
  */
 public final class AutoStreak {
     static final String ACTION_SEND = "app.morphe.extension.tiktok.inbox.AUTO_STREAK";
+    /** Android's word that a working connection is back, for a send that waited for one (#626). */
+    static final String ACTION_ONLINE = "app.morphe.extension.tiktok.inbox.AUTO_STREAK_ONLINE";
+    /** The day the wait for a connection was for. */
+    static final String EXTRA_DAY = "day";
     /** Between the first failed try and the next. Each wait after that is twice as long. */
     static final long RETRY_MILLIS = 15 * 60_000L;
     /** The longest wait between two tries. */
@@ -82,12 +96,20 @@ public final class AutoStreak {
      */
     static final long LAUNCH_SETTLE_MILLIS = 30_000L;
     private static final int REQUEST_CODE = 0x5154;
+    private static final int ONLINE_REQUEST_CODE = 0x5155;
 
     // SENT is read only from the old journal, which used it for a queued dispatch.
     enum Result { NONE, SENT, DISPATCHING, DISPATCHED, UNCONFIRMED, PARTIAL,
         NO_RECIPIENT, SIGNED_OUT, NOT_FOUND, OTHER_ACCOUNT, NOT_READY, FAILED }
 
     private static final AtomicBoolean sending = new AtomicBoolean();
+    /**
+     * Whether the last run handed messages over until its time was up, with chats still waiting.
+     * Set and read by the one run that holds {@link #sending}.
+     */
+    private static boolean ranOutSending;
+    /** Send it now's wait for a connection in this process, or null. */
+    private static ConnectivityManager.NetworkCallback tapWait;
 
     /** So a test can fix the clock the day and the alarm are worked out from. */
     static volatile Long nowForTests;
@@ -268,6 +290,40 @@ public final class AutoStreak {
         }
     }
 
+    /** What {@link Settings#AUTO_STREAK_FOUND} holds: the chats with a streak and when they were read. */
+    static final class Found {
+        /** The day a send read them, or empty for a look ahead from the settings page. */
+        String day = "";
+        /** The uid of the account they belong to. */
+        String account = "";
+        /** When the switch went on. A time before it waits for tomorrow. */
+        long since;
+        List<String> handles = new ArrayList<>();
+
+        static Found parse(String text) {
+            Found found = new Found();
+            String[] parts = text == null ? new String[0] : text.split("\\|", 4);
+            if (parts.length != 4) return found;
+            try {
+                found.since = Long.parseLong(parts[2]);
+            } catch (NumberFormatException unreadable) {
+                return found;
+            }
+            found.day = parts[0];
+            found.account = parts[1];
+            for (String handle : parts[3].split(",")) if (!handle.isEmpty()) found.handles.add(handle);
+            return found;
+        }
+
+        String format() {
+            return day + "|" + account + "|" + since + "|" + TextUtils.join(",", handles);
+        }
+    }
+
+    static Found found() {
+        return Found.parse(Settings.AUTO_STREAK_FOUND.get());
+    }
+
     static long now() {
         Long forTests = nowForTests;
         return forTests != null ? forTests : System.currentTimeMillis();
@@ -404,8 +460,9 @@ public final class AutoStreak {
         String day = day(now);
         List<String> handles = recipients();
         if (handles.isEmpty()) {
+            if (noStreakOn(day)) return false;
             long today = at(now, times, 0);
-            return now >= today - EARLY_MILLIS && today >= state.activeSince && !state.sentOn(day, "");
+            return now >= today - EARLY_MILLIS && today >= activeSince(state) && !state.sentOn(day, "");
         }
         for (String handle : handles) {
             long today = at(now, times.forChat(handle), 0);
@@ -431,9 +488,46 @@ public final class AutoStreak {
                 || handle.equalsIgnoreCase(StreakMessenger.handleOf(Settings.AUTO_STREAK_RECIPIENT.get()));
     }
 
-    /** The handle entered now, or empty. */
-    private static List<String> recipients() {
+    /** The chats entered. */
+    private static List<String> entered() {
         return StreakMessenger.handlesOf(Settings.AUTO_STREAK_RECIPIENT.get());
+    }
+
+    /** Everyone a message goes to: the chats entered, then the ones with a streak when they're asked for. */
+    private static List<String> recipients() {
+        if (!Settings.AUTO_STREAK_EVERYONE.get()) return entered();
+        Set<String> all = new LinkedHashSet<>(entered());
+        all.addAll(found().handles);
+        return new ArrayList<>(all);
+    }
+
+    /** Whether {@code day}'s look at the streaks is done and found none, so there's nobody to retry for. */
+    private static boolean noStreakOn(String day) {
+        return Settings.AUTO_STREAK_EVERYONE.get() && day.equals(found().day);
+    }
+
+    /** With nobody entered or found yet: since when a time counts, the switch for every chat included. */
+    private static long activeSince(State state) {
+        return Settings.AUTO_STREAK_EVERYONE.get() ? Math.max(state.activeSince, found().since) : state.activeSince;
+    }
+
+    /**
+     * Reads the chats with a streak for {@code today}, once. A contacts file that can't be read
+     * leaves the last list standing, and the next try looks again.
+     */
+    private static synchronized void findStreaks(Context context, String self, String today) {
+        Found found = found();
+        if (today.equals(found.day) && self.equals(found.account)) return;
+        List<String> chats = StreakContacts.withStreak(context, self, now() / 1000);
+        if (chats == null) {
+            Logger.printInfo(() -> "Auto streak: can't read which chats have a streak");
+            return;
+        }
+        found.day = today;
+        found.account = self;
+        found.handles = chats;
+        Settings.AUTO_STREAK_FOUND.save(found.format());
+        Logger.printInfo(() -> "Auto streak: chats with a streak today: " + chats.size());
     }
 
     /**
@@ -448,7 +542,7 @@ public final class AutoStreak {
         List<String> handles = recipients();
         if (handles.isEmpty()) {
             long today = at(now, times, 0);
-            if (today >= state.activeSince && !state.sentOn(day(now), "")) {
+            if (today >= activeSince(state) && !noStreakOn(day(now)) && !state.sentOn(day(now), "")) {
                 if (now < today - EARLY_MILLIS) return today;
                 long retry = retryAfter(now, state.triesOn(day(now)), TRIES_PER_DAY);
                 if (retry != 0) return retry;
@@ -529,7 +623,19 @@ public final class AutoStreak {
         }
     }
 
-    /** From {@link AutoStreakReceiver}: an alarm, a reboot, an update or a clock change. */
+    /** From the quick reply, as it hands the message to TikTok's older sender, which never answers. */
+    public static void quickReplyHandedOver(Object receiver) {
+        try {
+            StreakMessenger.quickReplyHandedOver(receiver);
+        } catch (RuntimeException | LinkageError unreadable) {
+            Logger.printException(() -> "Auto streak: the older sender's hand-off unreadable", unreadable);
+        }
+    }
+
+    /**
+     * From {@link AutoStreakReceiver}: an alarm, a reboot, an update, a clock change or a working
+     * connection coming back.
+     */
     static void onReceive(Context context, Intent intent, BroadcastReceiver.PendingResult pending) {
         final Context app = context.getApplicationContext();
         onSendThread(() -> {
@@ -539,17 +645,42 @@ public final class AutoStreak {
                     reconcile(app);
                     return;
                 }
-                if (isDue(state(), now(), times())) {
-                    run(app, ALARM_BUDGET_MILLIS, true);
-                } else {
+                if (ACTION_ONLINE.equals(intent.getAction())
+                        && !day(now()).equals(intent.getStringExtra(EXTRA_DAY))) {
+                    // Back online on another day, which has an alarm of its own.
+                    stopWaitingForConnection(app);
                     reconcile(app);
+                    return;
                 }
+                alarmRun(app);
             } catch (Exception ex) {
                 Logger.printException(() -> "Auto streak: alarm failed", ex);
             } finally {
                 if (pending != null) pending.finish();
             }
         });
+    }
+
+    /**
+     * An alarm's send, or a wait for a working connection when the phone has none (#626). TikTok
+     * takes a message offline and sends it whenever the phone is back, hours late, so the wait
+     * sends it then instead. A wait costs none of the day's tries, and the alarm still comes back
+     * for another look in case Android's word never comes.
+     */
+    static void alarmRun(Context context) {
+        if (!isDue(state(), now(), times())) {
+            stopWaitingForConnection(context);
+            reconcile(context);
+            return;
+        }
+        if (!online(context)) {
+            Logger.printInfo(() -> "Auto streak: no working connection, waiting for one");
+            waitForConnection(context);
+            reconcile(context);
+            return;
+        }
+        stopWaitingForConnection(context);
+        run(context, ALARM_BUDGET_MILLIS, true);
     }
 
     /**
@@ -578,18 +709,16 @@ public final class AutoStreak {
             State state = state();
             migrateLegacyRecipient(state, before);
             String self = SignedInUser.id();
-            boolean differentAccount = self != null && !self.equals(state.owner);
-            if (differentAccount) {
-                // Keep a legacy dispatch under its original account before clearing its ledger.
-                for (String handle : state.sentTo.split(",")) {
-                    if (!handle.isEmpty()) state.record(handle);
-                }
-                state.owner = self;
-                state.sentDay = "";
-                state.sentTo = "";
+            boolean differentAccount = bindAccount(state, self);
+            if (differentAccount && Settings.AUTO_STREAK_EVERYONE.get()) {
+                // The other account's friends. The next send reads this one's.
+                Found found = new Found();
+                found.account = self;
+                found.since = now();
+                Settings.AUTO_STREAK_FOUND.save(found.format());
             }
             List<String> previous = StreakMessenger.handlesOf(before);
-            for (String handle : recipients()) {
+            for (String handle : entered()) {
                 RecipientState record = state.record(handle);
                 // Adding someone after today's time must not postpone another person's retry.
                 if (differentAccount || !previous.contains(handle)) record.activeSince = now();
@@ -599,13 +728,66 @@ public final class AutoStreak {
         settingsChanged(context, false);
     }
 
+    /** Makes {@code self} the account that sends, and whether that's a change. */
+    private static boolean bindAccount(State state, String self) {
+        if (self == null || self.equals(state.owner)) return false;
+        // Keep a legacy dispatch under its original account before clearing its ledger.
+        for (String handle : state.sentTo.split(",")) {
+            if (!handle.isEmpty()) state.record(handle);
+        }
+        state.owner = self;
+        state.sentDay = "";
+        state.sentTo = "";
+        return true;
+    }
+
+    /**
+     * From the Message every chat with a streak row, once saved. Turned on, it looks at the streaks
+     * right away so the row can say how many there are, off the main thread, and a time already past
+     * today waits for tomorrow, like the main switch. {@code done} runs on the main thread after.
+     */
+    public static void everyoneChanged(Context context, Runnable done) {
+        final Context app = context.getApplicationContext();
+        LogBufferManager.registerReportSection(Report.INSTANCE);
+        Utils.runOnBackgroundThread(() -> {
+            if (Settings.AUTO_STREAK_EVERYONE.get()) lookAhead(app);
+            reconcile(app);
+            Utils.runOnMainThread(done);
+        });
+    }
+
+    private static synchronized void lookAhead(Context app) {
+        State state = state();
+        migrateLegacyRecipient(state, Settings.AUTO_STREAK_RECIPIENT.get());
+        String self = SignedInUser.id();
+        List<String> entered = entered();
+        if (bindAccount(state, self)) {
+            for (String handle : entered) state.record(handle).activeSince = now();
+        }
+        Found found = new Found();
+        found.since = now();
+        List<String> chats = StreakContacts.withStreak(app, self, now() / 1000);
+        if (chats != null) {
+            found.account = self;
+            found.handles = chats;
+        }
+        for (String handle : found.handles) {
+            if (!entered.contains(handle)) state.record(handle).activeSince = found.since;
+        }
+        Settings.AUTO_STREAK_FOUND.save(found.format());
+        save(state);
+    }
+
     private static void migrateLegacyRecipient(State state, String typed) {
         if (state.sentTo.isEmpty() && !state.sentDay.isEmpty()) {
             state.sentTo = StreakMessenger.handleOf(typed).toLowerCase(Locale.ROOT);
         }
     }
 
-    /** Callback for {@link #sendNow}, on the main thread. */
+    /**
+     * Callback for {@link #sendNow}, on the main thread. A tap while offline hears twice: that it
+     * waits, then how the send went once the phone is back online.
+     */
     public interface Done {
         void sent(String toast);
     }
@@ -617,18 +799,140 @@ public final class AutoStreak {
             done.sent(L10n.t(app, "A message is already on its way"));
             return;
         }
+        if (!online(app)) {
+            // Handed to TikTok now, it would sit in the chat until the phone is back (#626).
+            sending.set(false);
+            sendWhenOnline(app, done);
+            done.sent(L10n.t(app, "You're offline. It'll send once you're online."));
+            return;
+        }
         onSendThread(() -> {
-            Result result;
-            try {
-                result = attempt(app, OPEN_BUDGET_MILLIS, false, true);
-                if (result != Result.NONE) finish(result);
-                reconcile(app);
-            } finally {
-                sending.set(false);
-            }
-            final String toast = attemptLine(app, result);
+            final String toast = tapSend(app);
             Utils.runOnMainThread(() -> done.sent(toast));
         });
+    }
+
+    /** Send it now's try, once {@link #sending} is held, and what its toast says. */
+    private static String tapSend(Context app) {
+        Result result;
+        try {
+            result = attempt(app, OPEN_BUDGET_MILLIS, false, true);
+            if (result != Result.NONE) finish(result);
+            reconcile(app);
+        } finally {
+            sending.set(false);
+        }
+        return attemptLine(app, result);
+    }
+
+    /**
+     * Sends Send it now's message once a working connection is up, the same day only, and hands
+     * {@code done} how it went. A tap goes ahead of the day's time, which the receiver's wake for
+     * the alarm waits for, and comes from someone in TikTok, so this process waits.
+     */
+    private static synchronized void sendWhenOnline(Context app, Done done) {
+        ConnectivityManager networks = networks(app);
+        if (networks == null || tapWait != null) return;
+        final String day = day(now());
+        ConnectivityManager.NetworkCallback callback = new ConnectivityManager.NetworkCallback() {
+            @Override
+            public void onAvailable(Network network) {
+                if (!stopTapWait(app, this)) return;
+                if (!day.equals(day(now())) || !sending.compareAndSet(false, true)) return;
+                onSendThread(() -> {
+                    final String toast = tapSend(app);
+                    Utils.runOnMainThread(() -> done.sent(toast));
+                });
+            }
+        };
+        try {
+            networks.registerNetworkCallback(workingConnection(), callback);
+            tapWait = callback;
+        } catch (RuntimeException refused) {
+            Logger.printInfo(() -> "Auto streak: can't wait for a connection: " + refused);
+        }
+    }
+
+    /** Ends {@code callback}'s wait, and whether it was still the one waiting. */
+    private static synchronized boolean stopTapWait(Context app, ConnectivityManager.NetworkCallback callback) {
+        if (tapWait != callback) return false;
+        tapWait = null;
+        try {
+            ConnectivityManager networks = networks(app);
+            if (networks != null) networks.unregisterNetworkCallback(callback);
+        } catch (RuntimeException gone) {
+            Logger.printInfo(() -> "Auto streak: the connection wait was already gone: " + gone);
+        }
+        return true;
+    }
+
+    // ---------------------------------------------------------------------------------------
+    // The connection.
+
+    /**
+     * Whether the phone has a connection Android checked reaches the internet. A phone that won't
+     * say counts as online, which is how it was before this was asked.
+     */
+    static boolean online(Context context) {
+        try {
+            ConnectivityManager networks = networks(context);
+            if (networks == null) return true;
+            Network network = networks.getActiveNetwork();
+            NetworkCapabilities caps = network == null ? null : networks.getNetworkCapabilities(network);
+            return caps != null && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                    && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED);
+        } catch (RuntimeException unreadable) {
+            Logger.printInfo(() -> "Auto streak: can't read the connection: " + unreadable);
+            return true;
+        }
+    }
+
+    private static ConnectivityManager networks(Context context) {
+        return (ConnectivityManager) context.getSystemService(Context.CONNECTIVITY_SERVICE);
+    }
+
+    /** A connection Android checked reaches the internet, a VPN's included. */
+    private static NetworkRequest workingConnection() {
+        return new NetworkRequest.Builder()
+                .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                .addCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+                .removeCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+                .build();
+    }
+
+    /**
+     * Has Android wake the receiver with {@link #ACTION_ONLINE} once a working connection is up.
+     * It comes through even when Android has stopped TikTok since, which a callback in this
+     * process would not. Asking again replaces the last request.
+     */
+    private static void waitForConnection(Context context) {
+        ConnectivityManager networks = networks(context);
+        if (networks == null) return;
+        try {
+            networks.registerNetworkCallback(workingConnection(),
+                    onlineIntent(context, day(now()), PendingIntent.FLAG_UPDATE_CURRENT));
+        } catch (RuntimeException refused) {
+            Logger.printInfo(() -> "Auto streak: can't wait for a connection: " + refused);
+        }
+    }
+
+    private static void stopWaitingForConnection(Context context) {
+        PendingIntent waiting = onlineIntent(context, "", PendingIntent.FLAG_NO_CREATE);
+        if (waiting == null) return;
+        try {
+            ConnectivityManager networks = networks(context);
+            if (networks != null) networks.unregisterNetworkCallback(waiting);
+        } catch (RuntimeException gone) {
+            Logger.printInfo(() -> "Auto streak: the connection wait was already gone: " + gone);
+        }
+        waiting.cancel();
+    }
+
+    private static PendingIntent onlineIntent(Context context, String day, int flags) {
+        Intent intent = new Intent(ACTION_ONLINE).setClass(context, AutoStreakReceiver.class)
+                .putExtra(EXTRA_DAY, day);
+        return PendingIntent.getBroadcast(context, ONLINE_REQUEST_CODE, intent,
+                flags | PendingIntent.FLAG_IMMUTABLE);
     }
 
     // ---------------------------------------------------------------------------------------
@@ -647,6 +951,7 @@ public final class AutoStreak {
     static void reconcile(Context context) {
         boolean on = Settings.AUTO_STREAK.get();
         setReceiverEnabled(context, on);
+        if (!on) stopWaitingForConnection(context);
         AlarmManager alarms = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
         if (alarms == null) return;
         if (!on) {
@@ -681,7 +986,12 @@ public final class AutoStreak {
         }
     }
 
-    /** Records how a try ended and counts it towards today's. */
+    /**
+     * Records how a try ended and counts it towards today's. One that kept sending until its time
+     * was up isn't counted: a long list needs a few of those, and each wait after a counted one is
+     * longer than the last. Every such run sends at least one chat's message, so they end by
+     * themselves.
+     */
     private static synchronized void finish(Result result) {
         long now = now();
         String today = day(now);
@@ -690,7 +1000,7 @@ public final class AutoStreak {
             state.tryDay = today;
             state.tries = 0;
         }
-        state.tries++;
+        if (!ranOutSending) state.tries++;
         state.result = result;
         state.resultAt = now;
         save(state);
@@ -708,8 +1018,10 @@ public final class AutoStreak {
      * switch is on.
      */
     static Result attempt(Context context, long budget, boolean fromAlarm, boolean manual) {
+        ranOutSending = false;
+        boolean everyone = Settings.AUTO_STREAK_EVERYONE.get();
         List<String> handles = recipients();
-        if (handles.isEmpty()) return Result.NO_RECIPIENT;
+        if (handles.isEmpty() && !everyone) return Result.NO_RECIPIENT;
         long deadline = SystemClock.elapsedRealtime() + budget;
         boolean count = fromAlarm || manual;
         try {
@@ -734,9 +1046,18 @@ public final class AutoStreak {
                 } else if (!state.owner.equals(self)) {
                     return failPending(handles, Result.OTHER_ACCOUNT, count, manual);
                 }
-                for (String handle : handles) state.record(handle);
+                if (everyone) findStreaks(context, self, day(now()));
+                handles = recipients();
+                List<String> entered = entered();
+                long since = found().since;
+                for (String handle : handles) {
+                    RecipientState record = state.record(handle);
+                    // A chat only the switch asks for starts no earlier than the switch.
+                    if (!entered.contains(handle)) record.activeSince = Math.max(record.activeSince, since);
+                }
                 if (!save(state)) return Result.FAILED;
             }
+            if (handles.isEmpty()) return Result.NO_RECIPIENT;
             boolean ready = false;
             boolean handed = false;
             boolean uncertainDispatch = false;
@@ -756,6 +1077,7 @@ public final class AutoStreak {
                         || (fromAlarm && record.triesOn(today) >= TRIES_PER_DAY)) continue;
                 if (SystemClock.elapsedRealtime() + StreakMessenger.settleMillis >= deadline) {
                     failure = Result.NOT_READY;
+                    ranOutSending = handed || uncertainDispatch;
                     break; // Unvisited recipients keep their own retry allowance.
                 }
                 StreakMessenger.Target target = StreakMessenger.resolve(context, self, handle);
@@ -1149,7 +1471,12 @@ public final class AutoStreak {
             long now = now();
             int minute = Settings.AUTO_STREAK_MINUTE.get();
             lines.add("On: " + (on ? "yes" : "no"));
-            lines.add("Recipients entered: " + recipients().size());
+            lines.add("Recipients entered: " + entered().size());
+            if (Settings.AUTO_STREAK_EVERYONE.get()) {
+                Found found = found();
+                lines.add("Every chat with a streak: yes, " + found.handles.size() + " found"
+                        + (found.day.isEmpty() ? ", not read for a send yet" : ", read " + found.day));
+            }
             String self = SignedInUser.id();
             lines.add("Account: " + (state.owner.isEmpty() ? "not seen yet"
                     : self == null ? "signed out" : state.owner.equals(self) ? "the one it was set up on"
@@ -1184,6 +1511,9 @@ public final class AutoStreak {
                         + ", dispatch reserved today=" + day(now).equals(record.dispatchDay)) + own);
             }
             lines.add("Delivery: DISPATCHED once TikTok's send says it went, UNCONFIRMED when it never answered");
+            if (StreakMessenger.olderSenderSeen) {
+                lines.add("Quick reply: TikTok's older sender, which never answers, so a clean hand-off counts as sent");
+            }
             // The chats stay out: a missed try is its time, why and which of the day's tries.
             JSONArray kept = missed();
             lines.add("Missed tries kept: " + kept.length());
@@ -1229,28 +1559,29 @@ public final class AutoStreak {
         if (dispatches[0] == 0) return null;
         // TikTok took every one of these without an error. Only a hand-off that threw or never
         // wrote its result stays unconfirmed. A clean one used to read as a failure too (#92).
+        // The word for chats counts all of them, so one streak chat reads "1/1 chat".
+        int sent = dispatches[0];
+        int chats = dispatches[1];
         if (dispatches[2] == 0) {
-            return dispatches[0] == dispatches[1]
-                    ? L10n.f(context, "Sent to %1$d/%2$d chats. They won't get another message today.",
-                    dispatches[0], dispatches[1])
-                    : L10n.f(context, "Sent to %1$d/%2$d chats. The rest still need a message.",
-                    dispatches[0], dispatches[1]);
+            return sent == chats
+                    ? L10n.quantity(context, chats, "Sent to %1$d/%2$d chat. It won't get another message today.",
+                    "Sent to %1$d/%2$d chats. They won't get another message today.", sent, chats)
+                    : L10n.quantity(context, chats, "Sent to %1$d/%2$d chat. It still needs a message.",
+                    "Sent to %1$d/%2$d chats. The rest still need a message.", sent, chats);
         }
-        return dispatches[0] == dispatches[1]
-                ? L10n.f(context, "Delivery unconfirmed: %1$d/%2$d chats. Those chats won't be retried today.",
-                dispatches[0], dispatches[1])
-                : L10n.f(context, "Delivery unconfirmed: %1$d/%2$d chats. Remaining chats still need a message.",
-                dispatches[0], dispatches[1]);
+        return sent == chats
+                ? L10n.quantity(context, chats, "Delivery unconfirmed: %1$d/%2$d chat. That chat won't be retried today.",
+                "Delivery unconfirmed: %1$d/%2$d chats. Those chats won't be retried today.", sent, chats)
+                : L10n.quantity(context, chats, "Delivery unconfirmed: %1$d/%2$d chat. It still needs a message.",
+                "Delivery unconfirmed: %1$d/%2$d chats. Remaining chats still need a message.", sent, chats);
     }
 
     /** The line under the switch: what happened last and what happens next. */
     public static String statusLine(Context context) {
         if (!Settings.AUTO_STREAK.get()) return null;
-        if (recipients().isEmpty()) {
-            return L10n.t(context, "Enter who to message below to start.");
-        }
         State state = state();
         long now = now();
+        if (recipients().isEmpty()) return nobody(context, nextAlarm(state, now, times()));
         long next = nextAlarm(state, now, times());
         String today = day(now);
         boolean triedToday = today.equals(day(state.resultAt)) && state.resultAt > 0;
@@ -1266,6 +1597,21 @@ public final class AutoStreak {
         return day(next).equals(today)
                 ? L10n.f(context, "Next message: today at %1$s.", time(context, next))
                 : L10n.f(context, "Next message: tomorrow at %1$s.", time(context, next));
+    }
+
+    /** The line with nobody to message: nobody entered, or every chat asked for and none has a streak. */
+    private static String nobody(Context context, long next) {
+        return Settings.AUTO_STREAK_EVERYONE.get()
+                ? L10n.f(context, "No chat has a streak right now. It looks again at %1$s.", time(context, next))
+                : L10n.t(context, "Enter who to message below to start.");
+    }
+
+    /** The line under Message every chat with a streak: how many the last look found, or null. */
+    public static String everyoneLine(Context context) {
+        if (!Settings.AUTO_STREAK_EVERYONE.get()) return null;
+        Found found = found();
+        if (found.account.isEmpty()) return null;
+        return L10n.f(context, "Chats with a streak at the last look: %1$d.", found.handles.size());
     }
 
     private static int[] dispatchCounts(State state, String today) {
@@ -1309,7 +1655,7 @@ public final class AutoStreak {
         }
         switch (result) {
             case NO_RECIPIENT:
-                return L10n.t(context, "Enter who to message below to start.");
+                return nobody(context, next);
             case NOT_FOUND:
                 return notFound(context, handle);
             case SIGNED_OUT:

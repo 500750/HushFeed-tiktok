@@ -263,6 +263,7 @@ public final class FeedTextSize {
         float wanted = pixels(text, size);
         if (Float.compare(current, wanted) != 0) text.setTextSize(TypedValue.COMPLEX_UNIT_PX, wanted);
         state.writtenPx = wanted;
+        TextLineHeight.scale(text, wanted / state.nativePx);
     }
 
     private static void applyStyle(TextView text, AuthorSize state) {
@@ -310,6 +311,16 @@ public final class FeedTextSize {
     private static void restoreName(TextView text, AuthorSize state) {
         if (state.hiddenName && text.getVisibility() == View.GONE) text.setVisibility(View.VISIBLE);
         state.hiddenName = false;
+    }
+
+    /**
+     * Whether {@code view} is a creator's name that Hide the creator's name took away, rather than
+     * one TikTok hid. The row is still the creator's, and the country and date line under the
+     * caption still belongs to it (#732).
+     */
+    static boolean hidesName(View view) {
+        AuthorSize state = view instanceof TextView ? AUTHORS.get(view) : null;
+        return state != null && state.hiddenName && view.getVisibility() == View.GONE;
     }
 
     private static void restoreStyle(TextView text, AuthorSize state) {
@@ -365,6 +376,7 @@ public final class FeedTextSize {
             state.nativePx = current;
         }
         state.writtenPx = Float.NaN;
+        TextLineHeight.scale(text, 1f);
     }
 
     /**
@@ -449,6 +461,7 @@ public final class FeedTextSize {
                 if (view != null && view.isAttachedToWindow()) refresh(owner, state, view);
             }
             LandscapeDescription.refresh();
+            LiteFeedTextSize.onSettingChanged();
         });
     }
 

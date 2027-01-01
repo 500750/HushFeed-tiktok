@@ -149,7 +149,7 @@ internal fun Method.favoritesPressChecks(): List<Int> {
  * Hands the answer of TikTok's icon check on Favorites to the extension (#499). Accounts in
  * TikTok's tt_interaction_area_ux_opt test at 3 or more only start the long press when a press
  * lands on the icon or its count, so a hold beside them did nothing at all. The extension answers
- * yes for any press on the button while Hold TikTok's save button to download is on.
+ * yes for any press on the button while Hold TikTok's Favorites button to download is on.
  */
 internal fun MutableMethod.letFavoritesPressAnywhere() {
     val checks = favoritesPressChecks()
@@ -355,7 +355,7 @@ internal fun likeHitTest(lookup: (String) -> ClassDef?): Method {
 /**
  * The index of the move of the hit test's first answer, its own class's static yes-or-no call that
  * takes nothing: whether a hold on Like does anything on this account (VideoDiggAssem.du on
- * 48.3.3, the held-Like repost's gates). Its long press asks the same call. Refused when the call
+ * 48.4.2, the held-Like repost's gates). Its long press asks the same call. Refused when the call
  * isn't the hit test's first, or a jump lands right after it, where the hook goes.
  */
 internal fun Method.likeHoldGateAnswer(): Int {
@@ -385,6 +385,49 @@ internal fun MutableMethod.letLikeHitTestLook() {
         moveAt + 1,
         """
             invoke-static/range {v$register .. v$register}, $RAIL_HOLD_EXTENSION->likeChecksPress(I)Z
+            move-result v$register
+        """,
+    )
+}
+
+/**
+ * What a held Like asks first, the yes-or-no Like's hit test and its long press share: TikTok's
+ * held-Like repost, off for most accounts (VideoDiggAssem.Pu on 48.4.2).
+ */
+internal fun likeHoldGate(hitTest: Method, lookup: (String) -> ClassDef?): Method {
+    hitTest.likeHoldGateAnswer()
+    val asked = hitTest.implementation!!.instructions.first().getReference<MethodReference>()!!
+    return lookup(asked.definingClass)?.methods?.singleOrNull {
+        it.implementation != null && it.name == asked.name && it.returnType == "Z" && it.parameterTypes.isEmpty()
+    } ?: throw PatchException("Long-press controls: $asked is gone.")
+}
+
+/**
+ * The index of the move of the gate's one app test, tt_upvote_long_press_experiment, which it reads
+ * as a kept Boolean. Its other questions stay TikTok's: reposts switched off, and accounts whose
+ * column already has a Repost button.
+ */
+internal fun Method.heldRepostTestAnswer(): Int {
+    val code = implementation?.instructions?.toList()
+        ?: throw PatchException("Long-press controls: $definingClass->$name has no code.")
+    val read = code.indices.singleOrNull {
+        val call = code[it].getReference<MethodReference>()
+        call?.definingClass == "Ljava/lang/Boolean;" && call.name == "booleanValue"
+    }
+    if (read == null || code.getOrNull(read + 1)?.opcode != Opcode.MOVE_RESULT || read + 2 in branchTargets()) {
+        throw PatchException("Long-press controls: $definingClass->$name reads its test another way.")
+    }
+    return read + 1
+}
+
+/** Lets a switch give this account TikTok's own repost on a held Like (#675). */
+internal fun MutableMethod.offerHeldRepost() {
+    val moveAt = heldRepostTestAnswer()
+    val register = (implementation!!.instructions[moveAt] as OneRegisterInstruction).registerA
+    addInstructions(
+        moveAt + 1,
+        """
+            invoke-static/range {v$register .. v$register}, $RAIL_HOLD_EXTENSION->offersHeldRepost(Z)Z
             move-result v$register
         """,
     )

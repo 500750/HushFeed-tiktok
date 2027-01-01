@@ -11,7 +11,9 @@ import android.content.Context;
 import android.content.ContextWrapper;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
+import android.text.Layout;
 import android.util.LruCache;
 import android.view.Gravity;
 import android.view.View;
@@ -310,7 +312,7 @@ public final class CaptionTools {
                 && existing.getRootView() == decor && observedDecor.get() == decor) return;
         detachOverlay();
         if (!(decor instanceof FrameLayout)) return;
-        TextView text = new TextView(activity);
+        TextView text = new KeptLine(activity);
         overlayTypeface = text.getTypeface();
         text.setTextColor(Color.WHITE);
         text.setGravity(Gravity.CENTER);
@@ -322,7 +324,8 @@ public final class CaptionTools {
         text.setFocusable(false);
         int padding = Math.round(12 * text.getResources().getDisplayMetrics().density);
         text.setPadding(padding, padding / 2, padding, padding / 2);
-        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        // As wide as its text, since its background is the caption's band (#428).
+        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
         params.bottomMargin = fallbackMargin(text);
         params.leftMargin = params.rightMargin = padding * 2;
         text.setVisibility(View.GONE);
@@ -343,6 +346,38 @@ public final class CaptionTools {
             }
         });
     }
+
+    /**
+     * The kept line. Its background is the caption's band, which ran the width of the screen past
+     * a short caption while the line filled the window (#428). Left to wrap its content, a
+     * TextView still takes all the room it's given once its text wraps, so a cue of two rows or
+     * more is measured again at its longest row.
+     */
+    private static final class KeptLine extends TextView {
+        KeptLine(Context context) {
+            super(context);
+        }
+
+        @Override protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+            super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+            Layout layout = getLayout();
+            if (layout == null || layout.getLineCount() < 2) return;
+            int tight = CaptionStyle.longestLine(layout) + getCompoundPaddingLeft() + getCompoundPaddingRight();
+            if (tight >= getMeasuredWidth()) return;
+            super.onMeasure(MeasureSpec.makeMeasureSpec(tight, MeasureSpec.EXACTLY), heightMeasureSpec);
+        }
+    }
+
+    /** The kept line's band, with round corners like the captions TikTok draws itself (#866). */
+    private static GradientDrawable band(TextView text, int color) {
+        GradientDrawable band = new GradientDrawable();
+        band.setColor(color);
+        band.setCornerRadius(BAND_CORNER_DP * text.getResources().getDisplayMetrics().density);
+        return band;
+    }
+
+    /** Rounder than TikTok's own 4 dp strip: this band has 12 dp of room around its text. */
+    private static final float BAND_CORNER_DP = 10;
 
     private static void detachOverlay() {
         TextView text = overlay.get();
@@ -396,7 +431,7 @@ public final class CaptionTools {
                 overlayWeight = weight;
             }
             int color = CaptionStyle.backgroundColor();
-            if (!Objects.equals(text.getTag(), color)) { text.setBackgroundColor(color); text.setTag(color); }
+            if (!Objects.equals(text.getTag(), color)) { text.setBackground(band(text, color)); text.setTag(color); }
             place(text, decor, newLine);
         }
         int visibility = visible ? View.VISIBLE : View.GONE;

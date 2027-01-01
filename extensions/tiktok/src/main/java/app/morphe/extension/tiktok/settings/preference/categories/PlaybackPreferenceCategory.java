@@ -16,6 +16,7 @@ import app.morphe.extension.tiktok.settings.Settings;
 import app.morphe.extension.tiktok.settings.L10n;
 import app.morphe.extension.tiktok.settings.SettingsStatus;
 import app.morphe.extension.tiktok.settings.preference.ChoicePreference;
+import app.morphe.extension.tiktok.settings.preference.ColorPickPreference;
 import app.morphe.extension.tiktok.settings.preference.SectionHeadingPreference;
 import app.morphe.extension.tiktok.settings.preference.TogglePreference;
 import app.morphe.extension.tiktok.settings.preference.InputTextPreference;
@@ -38,7 +39,8 @@ public final class PlaybackPreferenceCategory extends ConditionalPreferenceCateg
 
     private static boolean hasQualitySettings() {
         return SettingsStatus.playbackQualityEnabled || SettingsStatus.sdrPlaybackEnabled
-                || SettingsStatus.videoGrayscaleEnabled || SettingsStatus.h264PlaybackEnabled;
+                || SettingsStatus.videoGrayscaleEnabled || SettingsStatus.h264PlaybackEnabled
+                || SettingsStatus.decoderPriorityEnabled;
     }
 
     /** Whether this page has anything on it. The row into it asks the same question. */
@@ -48,7 +50,7 @@ public final class PlaybackPreferenceCategory extends ConditionalPreferenceCateg
                 || SettingsStatus.autoAdvanceEnabled || SettingsStatus.videoFitEnabled
                 || SettingsStatus.fullScreenHoldEnabled || SettingsStatus.fullScreenNextVideosEnabled
                 || SettingsStatus.storyControlsEnabled
-                || SettingsStatus.liveControlsEnabled
+                || SettingsStatus.liveControlsEnabled || SettingsStatus.liveSignedOutEnabled
                 || SettingsStatus.feedMuteEnabled || SettingsStatus.keepPulledSoundsEnabled
                 || SettingsStatus.originalAudioEnabled
                 || SettingsStatus.backgroundPlayEnabled || SettingsStatus.pictureInPictureEnabled
@@ -97,6 +99,12 @@ public final class PlaybackPreferenceCategory extends ConditionalPreferenceCateg
                     "Also turns on TikTok's own Auto scroll for videos opened from search. "
                             + "Restart TikTok to apply this.",
                     Settings.AUTO_ADVANCE_SEARCH));
+            addPreference(new ChoicePreference(context, "Auto-advance slide speed",
+                    Settings.AUTO_ADVANCE_SLIDE_SPEED,
+                    new String[]{"Fast", "Normal", "Slow"},
+                    new String[]{"fast", "normal", "slow"})
+                    .withNote("How quickly the next video slides in when Auto-advance or Auto scroll "
+                            + "moves on by itself. Your own swipes keep their speed."));
             addPreference(new ChoicePreference(context, "Slower swipes in the feed",
                     Settings.SLOWER_FEED_SWIPES,
                     new String[]{"Off", "1.25x", "1.5x", "1.75x", "2x", "2.5x", "3x"},
@@ -116,7 +124,7 @@ public final class PlaybackPreferenceCategory extends ConditionalPreferenceCateg
                     "Open a vertical video in landscape. On For You, swipe up for wide videos.",
                     Settings.FULL_SCREEN_BUTTON));
             addPreference(new TogglePreference(context, "Clear display in landscape",
-                    "Hide controls right away. Tap the video and use the three-dot menu to turn this off.",
+                    "Hide controls right away. Tap the video and use the three-dot menu to turn this off or back on.",
                     Settings.FULL_SCREEN_CLEAR));
             addPreference(new TogglePreference(context, "Choose a collection in landscape",
                     "Pick a collection when you add a video to Favorites.",
@@ -124,12 +132,17 @@ public final class PlaybackPreferenceCategory extends ConditionalPreferenceCateg
             addPreference(new TogglePreference(context, "Black landscape menu",
                     "Give the three-dot menu a solid black background.",
                     Settings.FULL_SCREEN_BLACK_MENU));
+            addPreference(new TogglePreference(context, "Hold for the menu in landscape",
+                    "Hold the middle of a video to open the same menu a hold opens in portrait. "
+                            + "Holding either side still plays at 2x.",
+                    Settings.FULL_SCREEN_HOLD_MENU));
         }
         // None of these is auto-advance, and under its heading they read as parts of it: each keeps
         // you on the video you're on, paused behind the comments, held or stopped at its end, or
         // picked up where you left it.
         if (SettingsStatus.commentToolsEnabled || SettingsStatus.fullScreenHoldEnabled
                 || SettingsStatus.storyControlsEnabled || SettingsStatus.liveControlsEnabled
+                || SettingsStatus.liveSignedOutEnabled
                 || SettingsStatus.stopVideoLoopingEnabled || SettingsStatus.resumeVideoAfterScrollEnabled
                 || SettingsStatus.keepForYouListEnabled) {
             addPreference(new SectionHeadingPreference(context, "Staying on a video"));
@@ -159,6 +172,19 @@ public final class PlaybackPreferenceCategory extends ConditionalPreferenceCateg
                     "Show the like count under the like button on someone else's story, when "
                             + "TikTok sends it. Your own like adds to it.",
                     Settings.STORY_LIKE_COUNT));
+            addPreference(new TogglePreference(context, "Clear display for stories",
+                    "Watch stories without the progress bars, name, Close button and bottom row, "
+                            + "one after another. Tapping still moves on, and Back leaves the story.",
+                    Settings.STORY_CLEAR_DISPLAY));
+            addPreference(new TogglePreference(context, "Hide the reply box on stories",
+                    "Hide the message box under a story. The like and share buttons beside it stay.",
+                    Settings.STORY_HIDE_REPLY));
+        }
+        if (SettingsStatus.liveSignedOutEnabled) {
+            addPreference(new TogglePreference(context, "Watch LIVEs signed out",
+                    "While you're signed out, a LIVE you tap plays on tiktok.com's page inside "
+                            + "TikTok instead of TikTok's sign-in screen. Signed in, LIVEs open as usual.",
+                    Settings.LIVE_SIGNED_OUT));
         }
         if (SettingsStatus.liveControlsEnabled) {
             addPreference(new TogglePreference(context, "Stop LIVE previews opening by themselves",
@@ -319,6 +345,13 @@ public final class PlaybackPreferenceCategory extends ConditionalPreferenceCateg
             addPreference(new ChoicePreference(context, "Auto tap speed", Settings.LIVE_AUTO_TAP_RATE,
                     app.morphe.extension.tiktok.live.LiveAutoTap.RATE_LABELS,
                     app.morphe.extension.tiktok.live.LiveAutoTap.RATE_VALUES));
+            addPreference(new TogglePreference(context, "Preview gifts",
+                    "Sending a gift in a LIVE plays it on your phone only. Nothing is sent and no coins "
+                            + "are spent. Turn it off to send gifts for real.",
+                    Settings.PREVIEW_GIFTS));
+            addPreference(new TogglePreference(context, "Hide your coin balance",
+                    "Shows dots instead of your coin count when you open the gifts in a LIVE.",
+                    Settings.HIDE_COIN_BALANCE));
             // #359: Record, Auto tap, Block and the eye can cover the room's own buttons on small screens.
             addPreference(new ChoicePreference(context, "Size of the LIVE buttons", Settings.LIVE_BUTTON_SIZE,
                     new String[]{"Smallest", "Small", "Normal"},
@@ -427,7 +460,9 @@ public final class PlaybackPreferenceCategory extends ConditionalPreferenceCateg
                     Settings.SHOW_SEEKBAR
             ));
         }
-        if (SettingsStatus.showSeekbarEnabled && SettingsStatus.seekbarExtrasEnabled) {
+        // TikTok Lite draws the time over its thin bar (#860) and has none of the other extras.
+        if (SettingsStatus.showSeekbarEnabled
+                && (SettingsStatus.seekbarExtrasEnabled || SettingsStatus.liteSeekbarTimeEnabled)) {
             addPreference(new TogglePreference(
                     context,
                     "Show the time beside the progress bar",
@@ -435,6 +470,8 @@ public final class PlaybackPreferenceCategory extends ConditionalPreferenceCateg
                             + "while it's on screen.",
                     Settings.SEEKBAR_TIME
             ));
+        }
+        if (SettingsStatus.showSeekbarEnabled && SettingsStatus.seekbarExtrasEnabled) {
             addPreference(new ChoicePreference(context, "Where the time goes",
                     Settings.SEEKBAR_TIME_PLACEMENT,
                     new String[]{"Beside the bar", "Above the bar"},
@@ -455,6 +492,25 @@ public final class PlaybackPreferenceCategory extends ConditionalPreferenceCateg
                     "Draw a larger handle and a slightly thicker line on the progress bar, so it's "
                             + "easier to see where you are.",
                     Settings.SEEKBAR_BIG_HANDLE
+            ));
+            addPreference(new TogglePreference(
+                    context,
+                    "Glass progress bar",
+                    "Run the progress bar through a round strip of glass. Android 12 and up blurs "
+                            + "the video behind it.",
+                    Settings.GLASS_SEEKBAR
+            ));
+            addPreference(ColorPickPreference.own(context, "Progress bar color",
+                    "Colors the played part of the progress bar and its handle, from the next video on.",
+                    Settings.COLOR_PROGRESS_BAR));
+        }
+        if (SettingsStatus.showSeekbarEnabled && SettingsStatus.seekbarSmoothEnabled) {
+            addPreference(new TogglePreference(
+                    context,
+                    "Smooth progress bar",
+                    "Let the progress bar glide along as the video plays instead of moving in "
+                            + "small jumps. It's TikTok's own glide, which most accounts don't get.",
+                    Settings.SEEKBAR_SMOOTH
             ));
         }
         if (SettingsStatus.showSeekbarEnabled && SettingsStatus.storySeekbarEnabled) {
@@ -557,6 +613,11 @@ public final class PlaybackPreferenceCategory extends ConditionalPreferenceCateg
             addPreference(stretch);
             addPreference(blend);
             if (middle != null) addPreference(middle);
+            // #732: TikTok's own pinch springs back as the fingers lift.
+            addPreference(new TogglePreference(context, "Keep a video zoomed",
+                    "Pinch a video bigger and it stays that way when you let go, until you pinch it "
+                            + "back or move to another one. Restart TikTok to apply this.",
+                    Settings.KEEP_VIDEO_ZOOM));
             // #796: TikTok gives a 9:16 video's gap to one side, and a photo post's to both.
             addPreference(new TogglePreference(context, "Center tall videos",
                     "TikTok moves most tall videos up to the top of their space, or down to the bottom "
@@ -581,6 +642,9 @@ public final class PlaybackPreferenceCategory extends ConditionalPreferenceCateg
                             + "from another app keeps playing while it's on. DMs, stories and LIVE "
                             + "keep their sound.",
                     Settings.FEED_MUTED));
+            addPreference(new TogglePreference(context, "Start every launch muted",
+                    "Each time TikTok starts, the feed starts muted, even if you turned the sound on last time.",
+                    Settings.FEED_MUTED_AT_LAUNCH));
             addPreference(new TogglePreference(context, "Let other apps play until a video starts",
                     "Opening TikTok or your messages no longer pauses music from another app. "
                             + "TikTok takes the sound while a video plays and gives it back when you leave the video.",
@@ -615,6 +679,11 @@ public final class PlaybackPreferenceCategory extends ConditionalPreferenceCateg
                             + "instead of waiting for you to press Play in the notification. A "
                             + "call or another app's sound still pauses it.",
                     Settings.BACKGROUND_REPLAY));
+            addPreference(new TogglePreference(context, "Play the next video in the background",
+                    "When a video ends while TikTok plays in the background, the feed moves on to "
+                            + "the next video instead of stopping. With Replay in the background "
+                            + "on too, the last video in the feed starts over.",
+                    Settings.BACKGROUND_NEXT));
             addPreference(new TogglePreference(context, "Background play in the long-press menu",
                     "Adds TikTok's own background play row to the long-press menu, so you pick it "
                             + "for one video and other videos stop as usual. Has no effect while "
@@ -778,9 +847,16 @@ public final class PlaybackPreferenceCategory extends ConditionalPreferenceCateg
                     .withNote("A video heavier than this plays a lighter version. "
                             + "If none fits, it plays its lightest one."));
             addPreference(new TogglePreference(context, "Allow hardware decoding at startup",
-                    "Lets TikTok use your phone's video decoder from the first video. "
-                            + "It can still switch to software when needed.",
+                    "Lets TikTok use your phone's video decoder from the first video, even where its server "
+                            + "picks software. It can still switch to software when needed.",
                     Settings.HARDWARE_DECODE));
+        }
+        if (SettingsStatus.decoderPriorityEnabled) {
+            addPreference(new TogglePreference(context, "Decode videos at low priority",
+                    "Opens your phone's video decoder without real-time priority. Try it if videos keep "
+                            + "freezing for a moment on a phone with a new Snapdragon chip. If playback gets "
+                            + "worse, turn it off.",
+                    Settings.LOW_PRIORITY_DECODE));
         }
         if (SettingsStatus.videoGrayscaleEnabled) {
             addPreference(new TogglePreference(context, "Grayscale videos",

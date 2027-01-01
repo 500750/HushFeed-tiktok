@@ -124,7 +124,8 @@ val feedFilterPatch = bytecodePatch(
     description = "Hides ads in the feed, and lets you hide other things you don't want to " +
         "see, like LIVEs, Shop posts, AI videos or videos with words, creators or sounds you " +
         "pick. Hiding ads and creator commission posts is on by default. Everything else starts " +
-        "off in Hushfeed settings > Feed filter.",
+        "off in Hushfeed settings > Feed filter. On TikTok Lite, long press the music disc " +
+        "beside a video to block its sound.",
     default = true,
 ) {
     category("Feed")
@@ -139,6 +140,8 @@ val feedFilterPatch = bytecodePatch(
     execute {
         if (isTikTokLite(packageMetadata.packageName)) {
             filterLiteFeed()
+            // Lite has no sound page or sound button; its music disc takes Block sound (#860).
+            installLiteBlockSound()
             return@execute
         }
 
@@ -724,7 +727,7 @@ val feedFilterPatch = bytecodePatch(
             "invoke-static {}, $TAKO_AI_FILTER_CLASS_DESCRIPTOR->shouldHideAskBar()Z",
             "return-void",
         )
-        // 48.3.3 has no roof variant any more, only the trigger above.
+        // 48.4.2 has no roof variant any more, only the trigger above.
         TakoFeedTriggerRoofBindFingerprint.methodOrNull?.guardAtEntry(
             "Feed filter",
             "invoke-static {}, $TAKO_AI_FILTER_CLASS_DESCRIPTOR->shouldHideAskBar()Z",
@@ -956,6 +959,9 @@ val feedFilterPatch = bytecodePatch(
             val check = if (declaredBuild) fingerprint.method else fingerprint.methodOrNull
             check?.answerNoToPromote(hook)
         }
+        // And the Promote bubble over a video you posted, which no check of the service decides.
+        (if (declaredBuild) PromoteBubbleFingerprint.method else PromoteBubbleFingerprint.methodOrNull)
+            ?.skipPromoteBubble()
 
         TakoAiFeedButtonBindFingerprint.method.apply {
             // After the base class has laid the view out, which is what index 2 meant on 46.2.3
@@ -1127,6 +1133,8 @@ val feedFilterPatch = bytecodePatch(
                 return-object v0
             """,
         )
+
+        PineDramaButtonsFingerprint.method.hookPineDramaButtons()
 
         // An empty list is the app's own "no card to ask for", so the Lemon8 promo is never
         // requested and never arrives. Remove feed ads also drops it from the list if it came

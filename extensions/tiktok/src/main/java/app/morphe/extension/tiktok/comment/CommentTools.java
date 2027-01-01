@@ -33,6 +33,7 @@ import app.morphe.extension.tiktok.settings.Settings;
 import app.morphe.extension.tiktok.settings.preference.AnimatedText;
 import app.morphe.extension.tiktok.settings.preference.SettingsUi;
 import app.morphe.extension.tiktok.settings.L10n;
+import app.morphe.extension.tiktok.theme.OwnColor;
 
 import java.lang.ref.WeakReference;
 import java.lang.reflect.Field;
@@ -256,29 +257,29 @@ public final class CommentTools {
     }
 
     private static final String POLL_HOOK_FAMILY = "comment polls";
-    private static final String[] DISLIKE_BUTTON_IDS = {"48.3.3:llh"};
+    private static final String[] DISLIKE_BUTTON_IDS = {"48.4.2:m77"};
 
     /** One log line for a cell with no thumbs down, not a verdict on the build. */
     private static boolean warnedNoDislikeControl;
-    private static final String[] DISLIKE_ICON_IDS = {"48.3.3:o4j"};
+    private static final String[] DISLIKE_ICON_IDS = {"48.4.2:on9"};
     /**
      * The share arrow in the thumbs down's own box (#667). TikTok shows one of three icons there by
      * alpha: this arrow where the App AB gate comment_share_expose_revamp is 1 or more (and its tap
      * shares), the thumbs down where it's 0, the filled thumbs down on a comment you disliked.
      */
-    private static final String[] SLOT_SHARE_ICON_IDS = {"48.3.3:o0h"};
+    private static final String[] SLOT_SHARE_ICON_IDS = {"48.4.2:ojc"};
     private static final String[] LIKE_COUNT_IDS = {"tv_like_count"};
     /**
      * The box holding the heart and the count beside it (#622). The thumbs down sits in a box of its
      * own beside it, so it stays.
      */
-    private static final String[] LIKE_BUTTON_IDS = {"48.3.3:oue"};
+    private static final String[] LIKE_BUTTON_IDS = {"48.4.2:pbp"};
     /**
      * The frame holding the commenter's picture, in comments and replies alike (#352). The name
      * is placed after it, and the text and the row under it line up with the name, so with the
      * frame gone they all move over to the row's own padding.
      */
-    private static final String[] AVATAR_IDS = {"48.3.3:k79"};
+    private static final String[] AVATAR_IDS = {"48.4.2:ksx"};
     /**
      * Faded enough to read as blocked, still readable. At 0.35 the comment text dropped to about
      * 3:1 on the sheet, which is below the floor for text of that size.
@@ -465,7 +466,13 @@ public final class CommentTools {
         app.morphe.extension.tiktok.playback.PausePlayback.onCommentCellBound(itemView);
         CommentLikeTouchTarget.onCellBound(itemView);
         hideRowControls(itemView, manager);
-        if (AnimatedText.offered(Settings.ANIMATED_TEXT_COMMENTS)) animateCommentText(itemView, manager);
+        if (CommentTextColor.watches()) {
+            String said = boundText(manager);
+            if (said != null) CommentTextColor.onCellBound(itemView, said);
+        }
+        if (OwnColor.of(Settings.COLOR_COMMENT_TEXT) == 0 && AnimatedText.offered(Settings.ANIMATED_TEXT_COMMENTS)) {
+            animateCommentText(itemView, manager);
+        }
 
         boolean block = Settings.BLOCK_FROM_COMMENT.get();
         if (!block) {
@@ -1388,6 +1395,18 @@ public final class CommentTools {
     private static final Set<Class<?>> COMMENT_TYPES =
             Collections.newSetFromMap(new java.util.concurrent.ConcurrentHashMap<Class<?>, Boolean>());
 
+    /** The bound comment's own words, or null for one without any. */
+    private static String boundText(Object manager) {
+        try {
+            Object comment = findComment(manager);
+            String raw = comment == null ? null : Reflect.string(comment, "getText", "text");
+            return raw == null || raw.trim().isEmpty() ? null : raw;
+        } catch (Throwable ex) {
+            Logger.printException(() -> "Could not read a comment's text", ex);
+            return null;
+        }
+    }
+
     /**
      * Animated comments (#606): the comment's own words wear Animated text's pick. Posted like
      * the links and the fold, the text isn't set during the bind, and ahead of them, since the
@@ -1395,9 +1414,8 @@ public final class CommentTools {
      */
     private static void animateCommentText(View cell, Object manager) {
         try {
-            Object comment = findComment(manager);
-            String raw = comment == null ? null : Reflect.string(comment, "getText", "text");
-            if (raw == null || raw.trim().isEmpty()) return;
+            String raw = boundText(manager);
+            if (raw == null) return;
             cell.post(() -> {
                 try {
                     TextView words = CommentFold.commentText(cell, raw);

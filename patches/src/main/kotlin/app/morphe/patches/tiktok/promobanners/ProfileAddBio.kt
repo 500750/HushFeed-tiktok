@@ -52,6 +52,20 @@ internal object ProfileAddBioBindFingerprint : Fingerprint(
     strings = listOf(ADD_BIO_REPORT_KEY),
 )
 
+/** Whether Hide tips on your profile keeps that pop-up closed. */
+internal const val PROFILE_EDIT_BANNER_SWITCH = "$ADD_BIO->keepsEditBannerClosed()Z"
+
+/**
+ * Opens the pop-up by the bottom bar for a profile with no photo, name or bio (#783). Both your
+ * posts page and the profile's guide widget open it through this one method, and nothing else in it
+ * outlives the pop-up but the day it was last shown.
+ */
+internal object ProfileEditBannerFingerprint : Fingerprint(
+    definingClass = "Lcom/ss/android/ugc/profile/business/profile/edit/pop/ProfileEditBottomBannerImpl;",
+    returnType = "V",
+    strings = listOf("profile_update_intro_banner_show"),
+)
+
 /** The bind's one call that shows the prompt, and the register holding the prompt's view. */
 internal class AddBioShow(val index: Int, val view: Int)
 
@@ -96,7 +110,7 @@ internal fun MutableMethod.hideAddBio(show: AddBioShow) = addInstruction(
 
 /**
  * The header component that shows "+ Add college" under the bio on your own profile (#647). Its
- * real name is kept on 48.3.3.
+ * real name is kept on 48.4.2.
  */
 internal const val PROFILE_ADD_SCHOOL_COMPONENT =
     "Lcom/ss/android/ugc/profile/platform/business/header/business/bio/business/school/ProfileHeaderAddSchoolComponent;"
@@ -143,7 +157,7 @@ internal fun MutableMethod.hideAddSchool(returns: List<AddSchoolReturn>) {
 /**
  * What fills the row over the posts on your own profile (#767): a post idea out of TikTok's Creator
  * Search Insights, like "Design a creative triangle banner", with its Create button. Its real name
- * is kept on 48.3.3.
+ * is kept on 48.4.2.
  */
 internal const val POST_IDEA_MODEL =
     "Lcom/ss/android/ugc/aweme/search/csi/profile/model/SearchCSIBannerItemModel;"

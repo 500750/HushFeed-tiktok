@@ -12,6 +12,9 @@ import app.morphe.patcher.patch.patch
 import app.morphe.Fixtures
 import app.morphe.patcher.Patcher
 import app.morphe.patcher.PatcherConfig
+import app.morphe.patches.tiktok.misc.inbox.CHAT_LIST_THOUGHTS_SWITCH
+import app.morphe.patches.tiktok.misc.inbox.hideChatListThoughts
+import app.morphe.patches.tiktok.misc.inbox.resolveChatListThoughtsGate
 import app.morphe.patches.tiktok.misc.login.passkey.PASSKEY_SIGN_IN_SWITCH
 import app.morphe.patches.tiktok.misc.login.passkey.PasskeyDeviceSupportFingerprint
 import app.morphe.patches.tiktok.misc.login.passkey.installPasskeySignInSwitch
@@ -38,11 +41,14 @@ import app.morphe.patches.tiktok.misc.optimizer.installSplashAdSwitch
 import app.morphe.patches.tiktok.misc.optimizer.installUpdateCheckSwitch
 import app.morphe.patches.tiktok.misc.optimizer.limitBackgroundTraffic
 import app.morphe.patches.tiktok.misc.remoteconfig.ChunkStoreFingerprint
+import app.morphe.patches.tiktok.misc.remoteconfig.CombineStoreFingerprint
 import app.morphe.patches.tiktok.misc.remoteconfig.OptimizedChunkStoreFingerprint
 import app.morphe.patches.tiktok.misc.remoteconfig.REMOTE_CONFIG_SWITCH
 import app.morphe.patches.tiktok.misc.remoteconfig.ResponseStoreFingerprint
+import app.morphe.patches.tiktok.misc.remoteconfig.TTSettingStoreFingerprint
 import app.morphe.patches.tiktok.misc.remoteconfig.installRemoteConfigFreeze
 import app.morphe.patches.tiktok.misc.remoteconfig.responseStores
+import app.morphe.patches.tiktok.misc.remoteconfig.ttSettingCacheLoads
 import app.morphe.patches.tiktok.misc.translation.COMMENT_TRANSLATE_BUTTON_SWITCH
 import app.morphe.patches.tiktok.misc.translation.findCommentTranslateButtonTargets
 import app.morphe.patches.tiktok.misc.translation.installCommentTranslateButton
@@ -53,6 +59,8 @@ import app.morphe.patches.tiktok.privacy.AI_PROFILING_SWITCH
 import app.morphe.patches.tiktok.privacy.PitayaPluginLookupFingerprint
 import app.morphe.patches.tiktok.privacy.PitayaRealProviderFingerprint
 import app.morphe.patches.tiktok.privacy.installAiProfilingSwitch
+import app.morphe.patches.tiktok.promobanners.PROFILE_EDIT_BANNER_SWITCH
+import app.morphe.patches.tiktok.promobanners.ProfileEditBannerFingerprint
 import app.morphe.patches.tiktok.promobanners.THOUGHTS_CONSUMPTION_KEY
 import app.morphe.patches.tiktok.promobanners.THOUGHTS_PUBLISH_KEY
 import app.morphe.patches.tiktok.promobanners.THOUGHTS_SWITCH
@@ -69,6 +77,7 @@ import com.android.tools.smali.dexlib2.iface.instruction.NarrowLiteralInstructio
 import com.android.tools.smali.dexlib2.iface.instruction.OffsetInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.RegisterRangeInstruction
+import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -82,8 +91,9 @@ import org.junit.rules.TemporaryFolder
  * ad, Limit background traffic, Drop the animated image cache, Skip update checks, Stop on-device
  * AI profiling and Enable voice comments. Skip passkey sign-in came later with its switch already
  * in front, the same way, and so did the two gates of the translate button in Translate comments
- * and the two Thoughts gates of Turn on Thoughts in Hide profile shortcuts, and the three server
- * settings stores of Freeze TikTok's experiments. This puts their real hooks on each declared
+ * and the two Thoughts gates of Turn on Thoughts in Hide profile shortcuts, and the server
+ * settings stores of Freeze TikTok's experiments (the TTSetting one loads TikTok's saved copy
+ * before it returns). This puts their real hooks on each declared
  * build and reads every hooked method back.
  *
  * <p>Each one has to ask its switch before anything else runs, leave with the patch's old answer
@@ -104,12 +114,14 @@ class SwitchedReturnFixturesTest {
         val opcodes: List<Opcode>,
         val switch: String,
         val answer: Boolean?,
+        /** A static `()V` the hook calls before it returns with the switch on, or null for a bare return. */
+        val handOff: String?,
     )
 
     private fun signature(method: Method) =
         "${method.name}(${method.parameterTypes.joinToString("")})${method.returnType}"
 
-    private fun before(method: Method, switch: String, answer: Boolean? = null) = Before(
+    private fun before(method: Method, switch: String, answer: Boolean? = null, handOff: Method? = null) = Before(
         method.definingClass,
         signature(method),
         method.returnType,
@@ -117,6 +129,7 @@ class SwitchedReturnFixturesTest {
         method.implementation!!.instructions.map { it.opcode },
         switch,
         answer,
+        handOff?.let { "${it.definingClass}->${signature(it)}" },
     )
 
     /** The splash gates the patch reviews: every public final no-argument boolean on the three classes. */
@@ -139,6 +152,7 @@ class SwitchedReturnFixturesTest {
                 execute {
                     val translateButton = findCommentTranslateButtonTargets(::classDefByOrNull, ::classDefForEach)
                     val thoughts = resolveThoughtsGates()
+                    val chatThoughts = resolveChatListThoughtsGate()
                     val hooks = buildList {
                         listOf(
                             SplashPreloadTaskFingerprint, SplashPreloadEntryFingerprint,
@@ -157,9 +171,14 @@ class SwitchedReturnFixturesTest {
                         add(before(translateButton.styleAnswer, COMMENT_TRANSLATE_BUTTON_SWITCH, true))
                         add(before(thoughts.publish, THOUGHTS_SWITCH, true))
                         add(before(thoughts.consumption, THOUGHTS_SWITCH, true))
+                        add(before(chatThoughts, CHAT_LIST_THOUGHTS_SWITCH, false))
+                        add(before(ProfileEditBannerFingerprint.method, PROFILE_EDIT_BANNER_SWITCH))
                         responseStores().forEach { add(before(it, REMOTE_CONFIG_SWITCH)) }
                         add(before(ChunkStoreFingerprint.method, REMOTE_CONFIG_SWITCH))
                         add(before(OptimizedChunkStoreFingerprint.method, REMOTE_CONFIG_SWITCH))
+                        add(before(CombineStoreFingerprint.method, REMOTE_CONFIG_SWITCH))
+                        add(before(TTSettingStoreFingerprint.method, REMOTE_CONFIG_SWITCH,
+                            handOff = ttSettingCacheLoads(TTSettingStoreFingerprint.classDef).single()))
                     }
                     // Four tasks, the reviewed gates (two or three on the splash service), the
                     // buffer gate, push setup, two update tasks, two Pitaya doors, the voice gate,
@@ -179,6 +198,20 @@ class SwitchedReturnFixturesTest {
                     }
                     assertTrue("$version: the Thoughts gates share a class",
                         thoughts.publish.definingClass != thoughts.consumption.definingClass)
+                    // Hide Thoughts in the Inbox (#758): the chat list's own gate is a third class,
+                    // and the list asks it before it sets up the bubbles' fetch.
+                    assertTrue("$version: the chat list's Thoughts gate is one of the others", chatThoughts.definingClass !in
+                        setOf(thoughts.publish.definingClass, thoughts.consumption.definingClass))
+                    val chatList = classDefBy("Lcom/ss/android/ugc/aweme/im/chatlist/impl/ui/MessageInboxWidget;")
+                        .methods.single { it.name == "onParentViewCreated" }.implementation!!.instructions.toList()
+                    val fetch = chatList.indexOfFirst {
+                        it.getReference<FieldReference>()?.definingClass?.endsWith("/InboxThoughtBubbleFetchController;") == true
+                    }
+                    assertTrue("$version: the chat list sets up its Thoughts without asking the gate",
+                        fetch > 0 && chatList.take(fetch).any {
+                            val asked = it.getReference<MethodReference>()
+                            asked?.definingClass == chatThoughts.definingClass && asked.name == chatThoughts.name
+                        })
                     expected = hooks.size
 
                     // The animated image cache passes the preparer count through rather than
@@ -203,6 +236,8 @@ class SwitchedReturnFixturesTest {
                     installPasskeySignInSwitch()
                     installCommentTranslateButton()
                     thoughts.installThoughtsSwitch()
+                    chatThoughts.hideChatListThoughts()
+                    ProfileEditBannerFingerprint.method.returnVoidWhenOn("Hide profile shortcuts", PROFILE_EDIT_BANNER_SWITCH)
                     installRemoteConfigFreeze()
 
                     for (hook in hooks) {
@@ -226,6 +261,7 @@ class SwitchedReturnFixturesTest {
                 PitayaPluginLookupFingerprint, PitayaRealProviderFingerprint,
                 AnimatedDrawableFactoryFingerprint, PasskeyDeviceSupportFingerprint,
                 ResponseStoreFingerprint, ChunkStoreFingerprint, OptimizedChunkStoreFingerprint,
+                CombineStoreFingerprint, TTSettingStoreFingerprint,
             ).forEach { it.clearMatch() }
             Patcher(PatcherConfig(apk, temporary.newFolder())).use { patcher ->
                 patcher += setOf(probe)
@@ -264,9 +300,10 @@ class SwitchedReturnFixturesTest {
         assertEquals("$where: tests the answer", Opcode.IF_EQZ, test.opcode)
         assertEquals("$where: tests another register", answer, (test as OneRegisterInstruction).registerA)
 
-        val leave = when (hook.returnType) {
-            "V" -> listOf(Opcode.RETURN_VOID)
-            "Z" -> listOf(Opcode.CONST_4, Opcode.RETURN)
+        val leave = when {
+            hook.handOff != null -> listOf(Opcode.INVOKE_STATIC, Opcode.RETURN_VOID)
+            hook.returnType == "V" -> listOf(Opcode.RETURN_VOID)
+            hook.returnType == "Z" -> listOf(Opcode.CONST_4, Opcode.RETURN)
             else -> listOf(Opcode.CONST_4, Opcode.RETURN_OBJECT)
         }
         // Above v15 the constant is written with const/16, the same value either way.
@@ -274,6 +311,11 @@ class SwitchedReturnFixturesTest {
             if (it.opcode == Opcode.CONST_16) Opcode.CONST_4 else it.opcode
         }
         assertEquals("$where: what it does with the switch on", leave, written)
+        hook.handOff?.let { handOff ->
+            val call = body[ask + 3].getReference<MethodReference>()!!
+            assertEquals("$where: what it hands off to with the switch on", handOff,
+                "${call.definingClass}->${call.name}(${call.parameterTypes.joinToString("")})${call.returnType}")
+        }
         if (hook.returnType != "V") {
             val value = (body[ask + 3] as NarrowLiteralInstruction).narrowLiteral
             val expected = if (hook.answer == true) 1 else 0

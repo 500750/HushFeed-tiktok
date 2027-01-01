@@ -209,6 +209,19 @@ internal object NpthSecondInitTaskFingerprint : Fingerprint(
 )
 
 /**
+ * The job that uploads the heap dumps TikTok's memory monitor writes to files/liko. Its start
+ * hands the job to an upload thread and answers true. The job can't be switched off in the
+ * manifest, since TikTok schedules it by name and JobScheduler.schedule throws for a disabled
+ * service (48.4.2 `LX/0sZe;->LIZ()V`). Lite 47.8.2, which this patch doesn't target, has no such job.
+ */
+internal object HprofUploadJobStartFingerprint : Fingerprint(
+    definingClass = "Lcom/bytedance/memdump/upload/HprofUploadJobService;",
+    name = "onStartJob",
+    returnType = "Z",
+    parameters = listOf("Landroid/app/job/JobParameters;"),
+)
+
+/**
  * The AppLog pack send. The pack worker and the real-time sender hand it a pack and read the
  * status it returns, and it parses the server's config out of the response. The forward worker
  * and the priority uploader post on their own, through the SDK's network client, and have
@@ -277,7 +290,7 @@ internal object InstallActiveCheckFingerprint : Fingerprint(
  * the batch's log types and the batch in, whether it was delivered out. Both post to
  * /monitor/collect/batch/ and its siblings on the mon hosts, traces included. Named by the two
  * settings a reply can make them store, which no other method taking a batch reads together. On
- * 48.3.3 they are LX/0pTk;->LJFF and LX/0pTl;->LJFF. Found by the HushPine telemetry check.
+ * 48.3.3 they are LX/0sUP;->LJFF and LX/0pTl;->LJFF. Found by the HushPine telemetry check.
  */
 internal object MonitoringBatchSendFingerprint : Fingerprint(
     returnType = "Z",
@@ -287,7 +300,7 @@ internal object MonitoringBatchSendFingerprint : Fingerprint(
 
 /**
  * Where the monitoring SDK posts the exceptions it caught in itself, straight through its HTTP
- * service. Named by the two parts of its debug line. On 48.3.3 it is LX/0pTr;->LIZJ.
+ * service. Named by the two parts of its debug line. On 48.4.2 it is LX/0sUL;->LIZJ.
  */
 internal object MonitoringErrorSendFingerprint : Fingerprint(
     returnType = "V",
@@ -297,18 +310,27 @@ internal object MonitoringErrorSendFingerprint : Fingerprint(
 
 /**
  * Where the monitoring SDK reports an exception of its own as an event, under app ID 44444 and not
- * TikTok's: the address and the event's bytes in, nothing out. On 48.3.3 it is LX/03wX;->LIZIZ.
+ * TikTok's: the address and the event's bytes in, nothing out. On 48.4.2 it is LX/04MH;->LIZIZ
+ * (48.3.3 LX/03wX;->LIZIZ). 48.4.2 moved the gzip and its Content-Encoding header out to a helper,
+ * so the method is named by the app ID and the post it makes.
  */
 internal object MonitoringSelfReportFingerprint : Fingerprint(
     returnType = "V",
     parameters = listOf("Ljava/lang/String;", "[B"),
-    strings = listOf("Content-Encoding", "44444"),
+    strings = listOf("aid", "44444"),
+    custom = { method, _ ->
+        method.implementation?.instructions?.any { instruction ->
+            instruction.getReference<MethodReference>()?.let {
+                it.definingClass == "Lcom/bytedance/services/apm/api/IHttpService;" && it.name == "doPost"
+            } == true
+        } == true
+    },
 )
 
 /**
  * Where the monitoring SDK asks the mon host for commands, at most every two minutes: turn a kind of
  * logging on, or send files and logs kept on the phone. Nothing in and nothing out. Named by its
- * debug line and the path. On 48.3.3 it is LX/0pJc;->LIZ.
+ * debug line and the path. On 48.4.2 it is LX/0sOD;->LIZ.
  */
 internal object MonitoringCommandPollFingerprint : Fingerprint(
     returnType = "V",

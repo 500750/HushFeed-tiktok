@@ -196,10 +196,10 @@ val inboxFilterPatch = bytecodePatch(
             println("[$PATCH_NAME] Left out Inbox story order on ${packageMetadata.versionName}: ${problem.message}")
             null
         }
-        // The viewer's own page list, which builds its pages past both of those on 48.3.3 (#449),
+        // The viewer's own page list, which builds its pages past both of those on 48.4.2 (#449),
         // held by InboxTrayCellsAnchorsTest as well.
         val storyViewerPages = try {
-            StoryViewerPagesFingerprint.method
+            StoryViewerPagesFingerprint.method.let { it to it.storyViewerModelGetter(PATCH_NAME) }
         } catch (problem: Exception) {
             if (packageMetadata.versionName in declaredVersions()) throw problem
             println("[$PATCH_NAME] Left out suggested stories in the story viewer's own list on ${packageMetadata.versionName}: ${problem.message}")
@@ -217,6 +217,15 @@ val inboxFilterPatch = bytecodePatch(
         } catch (problem: Exception) {
             if (packageMetadata.versionName in declaredVersions()) throw problem
             println("[$PATCH_NAME] Left out the Thoughts switch on ${packageMetadata.versionName}: ${problem.message}")
+            null
+        }
+        // The same switch over the chat list, where Thoughts are note bubbles on people's pictures
+        // (#758). Held by SwitchedReturnFixturesTest.
+        val chatThoughts = try {
+            resolveChatListThoughtsGate()
+        } catch (problem: Exception) {
+            if (packageMetadata.versionName in declaredVersions()) throw problem
+            println("[$PATCH_NAME] Left out Thoughts in the chat list on ${packageMetadata.versionName}: ${problem.message}")
             null
         }
         val storyCards = try {
@@ -283,6 +292,33 @@ val inboxFilterPatch = bytecodePatch(
         } catch (problem: Exception) {
             if (packageMetadata.versionName in declaredVersions()) throw problem
             println("[$PATCH_NAME] Left out Show message times on ${packageMetadata.versionName}: ${problem.message}")
+            null
+        }
+        // The time lines and the forward button in a chat (#758), held by ChatRowDeclutterTest.
+        val chatRows = try {
+            ChatTimeLineBindFingerprint.method to ChatSideActionBindFingerprint.method
+        } catch (problem: Exception) {
+            if (packageMetadata.versionName in declaredVersions()) throw problem
+            println("[$PATCH_NAME] Left out the time line and forward button switches on ${packageMetadata.versionName}: ${problem.message}")
+            null
+        }
+        // Glass behind a chat's title bar and message box (#866), held by ChatGlassBarsTest.
+        val chatGlass = try {
+            chatGlassHooks()
+        } catch (problem: Exception) {
+            if (packageMetadata.versionName in declaredVersions()) throw problem
+            println("[$PATCH_NAME] Left out the glass title bar and message box on ${packageMetadata.versionName}: ${problem.message}")
+            null
+        }
+        // Visit profile in a held story ring's menu (#866), held by StoryRingMenuTest.
+        val ringMenu = try {
+            val popup = StoryRingPopupFingerprint.method
+            val row = ringPopupRowType(popup)
+            if (row == null || !isRingPopupRow(classDefBy(row))) throw PatchException("the popup of a held story ring is no longer built from its own rows")
+            StoryRingMenuHooks(StoryRingMenuFingerprint.method, StoryRingMenuFingerprint.classDef, StoryRingHoldFingerprint.method, popup)
+        } catch (problem: Exception) {
+            if (packageMetadata.versionName in declaredVersions()) throw problem
+            println("[$PATCH_NAME] Left out Visit profile in the story ring menu on ${packageMetadata.versionName}: ${problem.message}")
             null
         }
         // Show when messages were seen (#754), held the same way by SeenTimesAnchorsTest.
@@ -432,7 +468,9 @@ val inboxFilterPatch = bytecodePatch(
                 followingBind.reportInboxStoryBind(PATCH_NAME)
             }
             // The extension filters only a viewer whose model holds a tray's items.
-            storyViewerPages?.filterStoryViewerList(PATCH_NAME, "onStoryViewerRead", "storyViewerPages")
+            storyViewerPages?.let { (pages, getter) ->
+                pages.filterStoryViewerList(PATCH_NAME, "onStoryViewerRead", "storyViewerPages", getter)
+            }
             SettingsStatusLoadFingerprint.method.addInstruction(
                 0,
                 "invoke-static {}, Lapp/morphe/extension/tiktok/settings/SettingsStatus;->enableInboxSuggestedStories()V",
@@ -447,6 +485,7 @@ val inboxFilterPatch = bytecodePatch(
         }
         if (thoughts != null) {
             thoughts.reportThoughtBind(PATCH_NAME)
+            chatThoughts?.hideChatListThoughts()
             SettingsStatusLoadFingerprint.method.addInstruction(
                 0,
                 "invoke-static {}, Lapp/morphe/extension/tiktok/settings/SettingsStatus;->enableInboxThoughts()V",
@@ -490,6 +529,21 @@ val inboxFilterPatch = bytecodePatch(
             SettingsStatusLoadFingerprint.method.addInstruction(
                 0,
                 "invoke-static {}, Lapp/morphe/extension/tiktok/settings/SettingsStatus;->enableStoryRingColor()V",
+            )
+        }
+
+        if (ringMenu != null) {
+            ringMenu.install()
+            SettingsStatusLoadFingerprint.method.addInstruction(
+                0,
+                "invoke-static {}, Lapp/morphe/extension/tiktok/settings/SettingsStatus;->enableStoryRingMenu()V",
+            )
+        }
+        if (chatGlass != null) {
+            chatGlass.install()
+            SettingsStatusLoadFingerprint.method.addInstruction(
+                0,
+                "invoke-static {}, Lapp/morphe/extension/tiktok/settings/SettingsStatus;->enableChatGlass()V",
             )
         }
 
@@ -540,6 +594,16 @@ val inboxFilterPatch = bytecodePatch(
             SettingsStatusLoadFingerprint.method.addInstruction(
                 0,
                 "invoke-static {}, Lapp/morphe/extension/tiktok/settings/SettingsStatus;->enableMessageTimes()V",
+            )
+        }
+
+        if (chatRows != null) {
+            val (timeLine, sideAction) = chatRows
+            timeLine.hideChatTimeLines()
+            sideAction.hideChatForwardButton()
+            SettingsStatusLoadFingerprint.method.addInstruction(
+                0,
+                "invoke-static {}, Lapp/morphe/extension/tiktok/settings/SettingsStatus;->enableChatRows()V",
             )
         }
 

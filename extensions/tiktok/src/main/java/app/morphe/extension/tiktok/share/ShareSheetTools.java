@@ -17,7 +17,9 @@ import app.morphe.extension.shared.GlobalLayoutHook;
 import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.ResourceIdCache;
 import app.morphe.extension.shared.Utils;
+import app.morphe.extension.shared.diagnostics.FramePacing;
 import app.morphe.extension.shared.diagnostics.HookStatus;
+import app.morphe.extension.tiktok.feed.GlassSheets;
 import app.morphe.extension.tiktok.settings.preference.SettingsUi;
 import app.morphe.extension.tiktok.settings.Settings;
 
@@ -63,10 +65,10 @@ import java.util.WeakHashMap;
 public final class ShareSheetTools {
     /** One family for everything that touches the sheet, so an export reads as one surface. */
     private static final String FAMILY = ShareModelFilter.FAMILY;
-    private static final String[] CONTACTS_SECTION_IDS = {"48.3.3:kc3"};
-    private static final String[] CONTACTS_LIST_IDS = {"48.3.3:won"};
-    private static final String[] CHANNELS_LIST_IDS = {"48.3.3:fn9"};
-    private static final String[] ACTIONS_LIST_IDS = {"48.3.3:bxc"};
+    private static final String[] CONTACTS_SECTION_IDS = {"48.4.2:kyj"};
+    private static final String[] CONTACTS_LIST_IDS = {"48.4.2:x1t"};
+    private static final String[] CHANNELS_LIST_IDS = {"48.4.2:gar"};
+    private static final String[] ACTIONS_LIST_IDS = {"48.4.2:cmc"};
 
     private static final ResourceIdCache RESOURCE_IDS = new ResourceIdCache();
 
@@ -91,6 +93,8 @@ public final class ShareSheetTools {
             if (count == 0) ACTION_COUNTS.remove(bar);
             else ACTION_COUNTS.put(bar, count);
             ShareSheetHeight.bound(pkg, bar);
+            // A bar bound is a sheet on its way, which the main window's layouts no longer search for.
+            requestApply();
         } catch (RuntimeException | LinkageError error) {
             ACTION_COUNTS.remove(bar);
             Logger.printException(() -> "Could not size the action row", error);
@@ -193,7 +197,9 @@ public final class ShareSheetTools {
     private static WeakReference<ViewGroup> panelDrawRoot = new WeakReference<>(null);
     private static ViewTreeObserver panelDrawObserver;
     private static PanelRows panelRows;
-    private static final ViewTreeObserver.OnPreDrawListener PANEL_DRAW_LISTENER = ShareSheetTools::beforePanelDraw;
+    /** Timed in a feed capture's frame report: it runs before every frame while the sheet is open (#859). */
+    private static final ViewTreeObserver.OnPreDrawListener PANEL_DRAW_LISTENER =
+            new FramePacing.TimedPreDraw(ShareSheetTools::beforePanelDraw);
     private static final View.OnAttachStateChangeListener PANEL_ATTACH_LISTENER =
             new View.OnAttachStateChangeListener() {
                 @Override public void onViewAttachedToWindow(View row) {
@@ -233,7 +239,7 @@ public final class ShareSheetTools {
                 return;
             }
             if (activityReference.get() != activity) detachPanel();
-            boolean installed = LAYOUT_HOOK.install(root, ShareSheetTools::apply);
+            boolean installed = LAYOUT_HOOK.install(root, ShareSheetTools::applyFromActivity);
             activityReference = new WeakReference<>(activity);
             if (installed) {
                 Logger.printDebug(() -> "Share sheet tools installed");
@@ -243,6 +249,37 @@ public final class ShareSheetTools {
             Logger.printException(() -> "Could not install the share sheet tools", ex);
         }
     }
+
+    /**
+     * The main window's layouts, which run on every scroll and every video. They used to search
+     * every window for the sheet's four rows on each one, sheet or no sheet (#859). A sheet says
+     * it's coming (panelBound, which the patch always places, contactBound and actionBar), and
+     * one in its own window is then followed by that window's layouts. So these search only
+     * while a sheet is up: its panel row is attached, or a row the last search found still is,
+     * which covers a sheet drawn inside the main window itself.
+     */
+    private static void applyFromActivity() {
+        if (sheetMayBeUp()) {
+            apply();
+            return;
+        }
+        Activity activity = activityReference.get();
+        if (activity == null || activity.isFinishing()) {
+            LAYOUT_HOOK.detach();
+            detachPanel();
+        }
+    }
+
+    static boolean sheetMayBeUp() {
+        return attached(panelRowReference.get()) || attached(rowSeen.get());
+    }
+
+    private static boolean attached(View view) {
+        return view != null && view.isAttachedToWindow();
+    }
+
+    /** A row of the sheet the last full search found, so the main window keeps searching while it shows. */
+    private static WeakReference<View> rowSeen = new WeakReference<>(null);
 
     private static void apply() {
         try {
@@ -268,7 +305,9 @@ public final class ShareSheetTools {
             View contacts = find(activity, roots, found, CONTACTS_LIST_IDS);
             View channels = find(activity, roots, found, CHANNELS_LIST_IDS);
             View actions = find(activity, roots, found, ACTIONS_LIST_IDS);
-            watchSheetRoot(activity, actions != null ? actions : channels != null ? channels : contacts);
+            View anyRow = actions != null ? actions : channels != null ? channels : contacts;
+            rowSeen = new WeakReference<>(anyRow);
+            watchSheetRoot(activity, anyRow);
             View contactsSection = find(activity, roots, found, CONTACTS_SECTION_IDS);
             ViewGroup panel = panelDrawRoot.get();
             if (panel != null) {
@@ -359,7 +398,9 @@ public final class ShareSheetTools {
         hideByLabel("channels", channels, hidden);
         hideByLabel("actions", actions, hidden);
         sizeActions(actions);
+        CompactShareSheet.settle();
         ShareSheetHeight.settle(actions);
+        GlassSheets.shareSheetLaidOut(actions);
     }
 
     /**
@@ -391,6 +432,7 @@ public final class ShareSheetTools {
         View previous = panelRowReference.get();
         if (previous != null) previous.removeOnAttachStateChangeListener(PANEL_ATTACH_LISTENER);
         panelRowReference = new WeakReference<>(null);
+        rowSeen = new WeakReference<>(null);
         detachSheetHooks();
     }
 

@@ -59,7 +59,7 @@ private const val TEXT = "Landroid/widget/TextView;"
 private const val TUX_ICON = "Lcom/bytedance/tux/icon/TuxIconView;"
 private const val RESOURCES = "Landroid/content/res/Resources;"
 private val CLICK_PARAMETERS = listOf(CONTEXT, BASE_PACKAGE)
-/** 48.3.3's action interface takes the package first. */
+/** 48.4.2's action interface takes the package first. */
 private val PACKAGE_FIRST_CLICK_PARAMETERS = listOf(BASE_PACKAGE, CONTEXT)
 
 private fun Method.clickParameters(): List<String>? = parameterTypes.map(CharSequence::toString)
@@ -67,7 +67,7 @@ private fun Method.clickParameters(): List<String>? = parameterTypes.map(CharSeq
 
 /**
  * The Report carrier's full constructor: (Aweme, panel, String, String, Activity, Fragment), and on
- * 48.3.3 a trailing boolean the story panel sets (Kotlin's default bridge passes false).
+ * 48.4.2 a trailing boolean the story panel sets (Kotlin's default bridge passes false).
  */
 internal fun Method.isReportActionConstructor(): Boolean {
     val parameters = parameterTypes.map(CharSequence::toString)
@@ -375,7 +375,7 @@ internal fun Method.withOwnedShareBody(action: ClassDef): MutableMethod {
     val constructor = action.methods.single { it.isReportActionConstructor() }
     check(AccessFlags.STATIC.isSet(accessFlags) && returnType == OBJECT &&
         parameterTypes.map(CharSequence::toString) == listOf(ACTIVITY, OBJECT)) { "$BLOCK: invalid native factory" }
-    // 48.3.3's trailing story panel flag goes in false, as TikTok's own default bridge passes it.
+    // 48.4.2's trailing story panel flag goes in false, as TikTok's own default bridge passes it.
     val last = constructor.parameterTypes.size
     return cloneMutable(additionalRegisters = last + 1).apply {
         addInstructions(
@@ -392,6 +392,38 @@ internal fun Method.withOwnedShareBody(action: ClassDef): MutableMethod {
                 ${if (last == 7) "const/4 v7, 0x0" else ""}
                 invoke-direct/range { v0 .. v$last }, ${action.type}-><init>(${constructor.parameterTypes.joinToString("")})V
                 return-object v0
+            """,
+        )
+    }
+}
+
+/** The method the sheet calls on a tapped action, declared on the interface every action has. */
+internal fun ClassDef.shareActionClick(contract: (String) -> ClassDef?): Method {
+    val click = reportClick()
+    return interfaces.mapNotNull(contract).flatMap { it.methods }.single {
+        it.name == click.name && it.returnType == click.returnType &&
+            it.parameterTypes.map(CharSequence::toString) == click.clickParameters()
+    }
+}
+
+/** The extension's tap on one of TikTok's own actions, in place of the stub's `false`. */
+internal fun Method.withNativeClickBody(click: Method): MutableMethod {
+    val parameters = checkNotNull(click.clickParameters()) { "$BLOCK: the action's click changed shape" }
+    check(AccessFlags.STATIC.isSet(accessFlags) && returnType == "Z" &&
+        parameterTypes.map(CharSequence::toString) == listOf(OBJECT, OBJECT, CONTEXT)) { "$BLOCK: invalid native click" }
+    val arguments = if (parameters == PACKAGE_FIRST_CLICK_PARAMETERS) "v0, v1, v2" else "v0, v2, v1"
+    return cloneMutable(additionalRegisters = 3).apply {
+        addInstructions(
+            0,
+            """
+                move-object/from16 v0, p0
+                check-cast v0, ${click.definingClass}
+                move-object/from16 v1, p1
+                check-cast v1, $BASE_PACKAGE
+                move-object/from16 v2, p2
+                invoke-interface { $arguments }, ${click.definingClass}->${click.name}(${parameters.joinToString("")})V
+                const/4 v0, 0x1
+                return v0
             """,
         )
     }
@@ -462,6 +494,11 @@ internal fun hookOwnedShareActions() {
     val bridge = original.withOwnedShareBody(action)
     bridges.methods.remove(original)
     bridges.methods.add(bridge)
+    val tap = bridges.methods.singleOrNull { it.name == "nativeClick" && it.parameterTypes.size == 3 }
+        ?: throw PatchException("$BLOCK: no single native action click")
+    val click = tap.withNativeClickBody(action.shareActionClick(::classDefByOrNull))
+    bridges.methods.remove(tap)
+    bridges.methods.add(click)
 }
 
 /** Adds [extension]'s actions to every finished share sheet row; its carriers answer through the shared hooks. */

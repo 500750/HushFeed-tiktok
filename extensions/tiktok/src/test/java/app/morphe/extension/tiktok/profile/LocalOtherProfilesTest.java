@@ -917,6 +917,179 @@ public class LocalOtherProfilesTest {
                 ShadowToast.getTextOfLatestToast());
     }
 
+    /** #814: a picture you pick for your own profile shows only on this phone, kept apart from the ones for others. */
+    @Test public void aPictureYouPickForYourOwnProfileShowsOnThisPhoneOnly() throws Exception {
+        AvatarComponent header = new AvatarComponent(activity);
+        header.avatar.setImageDrawable(new ColorDrawable(Color.RED));
+        Drawable stock = new ColorDrawable(Color.TRANSPARENT);
+        header.setForeground(stock);
+        LocalOtherProfiles.onHeaderAvatar(header, user("me"));
+        assertSame(stock, header.getForeground());
+        assertFalse(LocalOtherProfiles.hasMyPicture(context));
+        try {
+            File source = new File(context.getCacheDir(), "mine.png");
+            java.nio.file.Files.write(source.toPath(), png(50, 50, Color.BLUE));
+            LocalOtherProfileEditor.keepPicked(context, android.net.Uri.fromFile(source), "me", Picture.AVATAR, true);
+            Utils.awaitBackgroundTasksForTests();
+            idle();
+            assertEquals("Picture saved on this phone", ShadowToast.getTextOfLatestToast());
+            assertTrue(LocalOtherProfiles.hasMyPicture(context));
+            assertFalse("apart from the pictures kept for other profiles",
+                    LocalOtherProfiles.hasPicture(context, "me", Picture.AVATAR));
+            assertFalse("Local edits on other profiles stays off", Settings.LOCAL_OTHER_PROFILES.get());
+            assertEquals("the open profile shows it right away", Color.BLUE, drawn(header).getPixel(60, 50));
+            ImageView row = new ImageView(activity);
+            LocalOtherProfiles.onMessageAvatar(row, "me");
+            assertNotNull("messages show it too", row.getForeground());
+            LocalOtherProfiles.show(row, "me", Picture.COVER);
+            assertNull("only the profile photo", row.getForeground());
+
+            // It takes the placeholder's place, since it was picked on purpose.
+            Settings.HIDE_MY_PROFILE_PHOTO.save(true);
+            LocalOtherProfiles.onHeaderAvatar(header, user("me"));
+            assertEquals(Color.BLUE, drawn(header).getPixel(60, 50));
+            Settings.HIDE_MY_PROFILE_PHOTO.save(false);
+
+            // Paused, or another account signed in, TikTok's own shows.
+            PausedProcess.set(true);
+            LocalOtherProfiles.onHeaderAvatar(header, user("me"));
+            assertSame(stock, header.getForeground());
+            PausedProcess.set(false);
+            SignedInUser.idForTests = NASA;
+            LocalOtherProfiles.onHeaderAvatar(header, user("me"));
+            assertSame(stock, header.getForeground());
+            LocalOtherProfiles.onHeaderAvatar(header, user(NASA));
+            assertSame(stock, header.getForeground());
+            SignedInUser.idForTests = "me";
+            LocalOtherProfiles.onHeaderAvatar(header, user("me"));
+            assertEquals(Color.BLUE, drawn(header).getPixel(60, 50));
+
+            TikTokPreferenceFragment fragment = settings();
+            assertNotNull(fragment.findPreference(app.morphe.extension.tiktok.settings.preference.MyProfilePhotoPreference.PICK_KEY));
+            android.preference.Preference remove = fragment.findPreference(
+                    app.morphe.extension.tiktok.settings.preference.MyProfilePhotoPreference.REMOVE_KEY);
+            assertNotNull(remove);
+            remove.getOnPreferenceClickListener().onPreferenceClick(remove);
+            idle();
+            assertEquals("Your real photo is back", ShadowToast.getTextOfLatestToast());
+            assertFalse(LocalOtherProfiles.hasMyPicture(context));
+            assertSame("TikTok's photo is back on the open profile", stock, header.getForeground());
+            assertEquals(Color.RED, drawn(header).getPixel(60, 50));
+            remove.getOnPreferenceClickListener().onPreferenceClick(remove);
+            idle();
+            assertEquals("Nothing to remove", ShadowToast.getTextOfLatestToast());
+        } finally {
+            SignedInUser.idForTests = "me";
+            LocalOtherProfiles.removeMine(context);
+        }
+    }
+
+    /** A 1x1 GIF whose frames are red, then blue (when {@code frames} is 2), looping. */
+    private static byte[] gif(int frames) {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        int[] head = {0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 1, 0, 1, 0, 0x80, 0, 0, 0xff, 0, 0, 0, 0, 0xff,
+                0x21, 0xff, 0x0b, 'N', 'E', 'T', 'S', 'C', 'A', 'P', 'E', '2', '.', '0', 3, 1, 0, 0, 0};
+        for (int b : head) out.write(b);
+        int[] pixels = {0x44, 0x4c};
+        for (int frame = 0; frame < frames; frame++) {
+            int[] block = {0x21, 0xf9, 4, 4, 10, 0, 0, 0, 0x2c, 0, 0, 0, 0, 1, 0, 1, 0, 0, 2, 2, pixels[frame], 1, 0};
+            for (int b : block) out.write(b);
+        }
+        out.write(0x3b);
+        return out.toByteArray();
+    }
+
+    private static byte[] webpHeader(boolean animated) {
+        byte[] bytes = new byte[30];
+        System.arraycopy("RIFF".getBytes(StandardCharsets.US_ASCII), 0, bytes, 0, 4);
+        System.arraycopy("WEBPVP8X".getBytes(StandardCharsets.US_ASCII), 0, bytes, 8, 8);
+        bytes[16] = 10;
+        bytes[20] = (byte) (animated ? 0x12 : 0x10);
+        return bytes;
+    }
+
+    @Test public void anAnimatedPictureYouPickForYourOwnProfileMovesAndAStillOneTakesItsPlace() throws Exception {
+        byte[] moving = gif(2);
+        assertTrue(LocalOtherProfiles.moves(moving));
+        assertFalse("one frame is a still", LocalOtherProfiles.moves(gif(1)));
+        assertTrue(LocalOtherProfiles.moves(webpHeader(true)));
+        assertFalse(LocalOtherProfiles.moves(webpHeader(false)));
+        assertFalse(LocalOtherProfiles.moves(png(4, 4, Color.BLUE)));
+
+        AvatarComponent header = new AvatarComponent(activity);
+        header.avatar.setImageDrawable(new ColorDrawable(Color.GREEN));
+        File mine = LocalOtherProfiles.myFile(context, "me");
+        try {
+            File source = new File(context.getCacheDir(), "mine.gif");
+            java.nio.file.Files.write(source.toPath(), moving);
+            LocalOtherProfileEditor.keepPicked(context, android.net.Uri.fromFile(source), "me", Picture.AVATAR, true);
+            Utils.awaitBackgroundTasksForTests();
+            idle();
+            assertTrue(LocalOtherProfiles.hasMyPicture(context));
+            assertArrayEquals("the file itself is kept beside the still", moving,
+                    java.nio.file.Files.readAllBytes(LocalOtherProfiles.motionFile(mine).toPath()));
+            LocalOtherProfiles.onHeaderAvatar(header, user("me"));
+            assertArrayEquals(moving, overlayOn(header).motion);
+            assertEquals("its first frame shows until it moves", Color.RED, drawn(header).getPixel(60, 50));
+
+            LocalOtherProfiles.Overlay overlay = new LocalOtherProfiles.Overlay(
+                    Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888), moving, true);
+            // Drawn first with the phone's animations off it stays still, and moves on a later
+            // draw once they're back on, without being built again.
+            animatorScale(0f);
+            try {
+                draw(overlay, 40, 40);
+                Utils.awaitBackgroundTasksForTests();
+                idle();
+                assertNull("it moved with animations off", overlay.animation());
+            } finally {
+                animatorScale(1f);
+            }
+            draw(overlay, 40, 40);
+            Utils.awaitBackgroundTasksForTests();
+            idle();
+            assertTrue("decoded as an animation: " + overlay.animation(),
+                    overlay.animation() instanceof android.graphics.drawable.AnimatedImageDrawable);
+            // Robolectric draws no frame of an AnimatedImageDrawable, so a plain red picture stands in for one.
+            Bitmap red = Bitmap.createBitmap(10, 20, Bitmap.Config.ARGB_8888);
+            red.eraseColor(Color.RED);
+            overlay.animateWith(new android.graphics.drawable.BitmapDrawable(context.getResources(), red));
+            Bitmap frame = draw(overlay, 40, 40);
+            assertEquals("drawn from the animation, not the blank still", Color.RED, frame.getPixel(20, 20));
+            assertEquals("cropped from the centre to fill the circle", Color.RED, frame.getPixel(20, 1));
+            assertEquals("and round", 0, frame.getPixel(1, 1));
+
+            // Someone else's profile keeps only the still.
+            Settings.LOCAL_OTHER_PROFILES.save(true);
+            LocalOtherProfileEditor.keepPicked(context, android.net.Uri.fromFile(source), NASA, Picture.AVATAR, false);
+            Utils.awaitBackgroundTasksForTests();
+            idle();
+            assertTrue(LocalOtherProfiles.hasPicture(context, NASA, Picture.AVATAR));
+            assertFalse(LocalOtherProfiles.motionFile(LocalOtherProfiles.file(context, NASA, Picture.AVATAR)).exists());
+            Settings.LOCAL_OTHER_PROFILES.save(false);
+
+            File still = new File(context.getCacheDir(), "mine.png");
+            java.nio.file.Files.write(still.toPath(), png(50, 50, Color.BLUE));
+            LocalOtherProfileEditor.keepPicked(context, android.net.Uri.fromFile(still), "me", Picture.AVATAR, true);
+            Utils.awaitBackgroundTasksForTests();
+            idle();
+            assertFalse("a still picked later drops the animation", LocalOtherProfiles.motionFile(mine).exists());
+            assertNull(overlayOn(header).motion);
+            assertEquals(Color.BLUE, drawn(header).getPixel(60, 50));
+
+            java.nio.file.Files.write(source.toPath(), moving);
+            LocalOtherProfileEditor.keepPicked(context, android.net.Uri.fromFile(source), "me", Picture.AVATAR, true);
+            Utils.awaitBackgroundTasksForTests();
+            idle();
+            assertTrue(LocalOtherProfiles.removeMine(context));
+            assertFalse("removing your photo takes the animation too", LocalOtherProfiles.motionFile(mine).exists());
+        } finally {
+            Settings.LOCAL_OTHER_PROFILES.save(false);
+            LocalOtherProfiles.reset(context, NASA);
+            LocalOtherProfiles.removeMine(context);
+        }
+    }
+
     @Test public void theSwitchSitsWithTheOtherProfileRowsAndAsksForNoRestart() {
         SettingsStatus.followStatusEnabled = false;
         assertNull(settings().findPreference(Settings.LOCAL_OTHER_PROFILES.key));
@@ -1074,6 +1247,12 @@ public class LocalOtherProfilesTest {
         Bitmap bitmap = Bitmap.createBitmap(120, 100, Bitmap.Config.ARGB_8888);
         view.draw(new Canvas(bitmap));
         return bitmap;
+    }
+
+    /** The phone's animator duration scale, as Developer options set it; 0 turns animations off. */
+    private static void animatorScale(float scale) {
+        org.robolectric.util.ReflectionHelpers.callStaticMethod(android.animation.ValueAnimator.class, "setDurationScale",
+                org.robolectric.util.ReflectionHelpers.ClassParameter.from(float.class, scale));
     }
 
     private static Bitmap draw(Drawable drawable, int width, int height) {

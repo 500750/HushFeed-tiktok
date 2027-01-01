@@ -8,7 +8,11 @@ package app.morphe.extension.tiktok.playback;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.media.MediaCodecInfo;
+import android.media.MediaCodecList;
+import android.media.MediaFormat;
 import android.net.ConnectivityManager;
+import android.os.Build;
 import android.os.SystemClock;
 
 import app.morphe.extension.shared.Logger;
@@ -24,6 +28,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -101,12 +106,147 @@ public final class PlaybackQuality {
      * TikTok marks early play requests for software decoding even when the same video can
      * play in hardware later. Let its regular decoder selection run from the first play.
      * This leaves any software requirement already on the request or video model intact.
+     *
+     * <p>A phone with no hardware HEVC decoder has nothing to hand ByteVC1 (TikTok's HEVC) to,
+     * so it keeps TikTok's software start. A hardware decoder that fails on a video falls back
+     * to software the way every later play's does, since only the startup window changes.
      */
     public static int startupSoftwareLimit(int play, int limit) {
-        if (play < 1 || play >= limit || !SettingsStatus.playbackQualityEnabled
-                || !Settings.HARDWARE_DECODE.get()) return limit;
+        if (!allowsHardware()) return limit;
+        describeStartupCount(limit);
+        if (play < 1 || play >= limit || !hasHardwareHevc()) return limit;
         HookStatus.bound(FAMILY, "startup software limit skipped");
         return 0;
+    }
+
+    private static final int NO_COUNT_YET = Integer.MIN_VALUE;
+    /** TikTok's startup software count as this process first saw it, for the log and the report. */
+    private static volatile int startupCount = NO_COUNT_YET;
+
+    /**
+     * The count is cold_start_force_soft_decode_num_tt, which TikTok compares with a play index
+     * that starts at 1, and whose built-in value is 0 (48.4.2 `LX/03id;-><clinit>`). Unless the
+     * server sends more than 1, no play starts in software and the switch has nothing to skip,
+     * which a capture would otherwise read as the hook missing (S22, 2026-12-31).
+     */
+    private static void describeStartupCount(int limit) {
+        if (startupCount != NO_COUNT_YET) return;
+        startupCount = limit;
+        Logger.printInfo(() -> startupLine(limit));
+    }
+
+    static String startupLine(int count) {
+        return count <= 1
+                ? "Allow hardware decoding at startup: TikTok's startup count is " + count
+                        + ", so it doesn't hold the first plays in software"
+                : "Allow hardware decoding at startup: TikTok starts the first " + (count - 1)
+                        + " plays in software";
+    }
+
+    /** What TikTok's player options call the phone's own decoder; every other number is software. */
+    private static final int IN_HARDWARE = 1;
+    /** The decoder TikTok's server last picked for each format, for the report. */
+    private static volatile int hevcPicked = NO_COUNT_YET;
+    private static volatile int avcPicked = NO_COUNT_YET;
+    /** TikTok's server asked for software on everything, which skips the two picks above. */
+    private static volatile boolean allSoftware;
+
+    /**
+     * Past the startup window the decoder comes from TikTok's server: one number each for ByteVC1
+     * (TikTok's HEVC) and H.264, which the player reads back for every video. On an account it
+     * answers with software, every video runs on the processor however good the phone's own
+     * decoder is, and the startup count above never comes into it. The player still checks a
+     * video's size against the phone's decoder and honors a video marked for software.
+     */
+    public static int hevcDecoder(int picked) {
+        hevcPicked = picked;
+        return inHardwareIfAllowed(picked, MediaFormat.MIMETYPE_VIDEO_HEVC);
+    }
+
+    public static int avcDecoder(int picked) {
+        avcPicked = picked;
+        return inHardwareIfAllowed(picked, MediaFormat.MIMETYPE_VIDEO_AVC);
+    }
+
+    /** TikTok's switch for software on everything: 1 turns both formats off before either pick is read. */
+    public static int softwareForEverything(int asked) {
+        allSoftware = asked == 1;
+        if (asked != 1 || !allowsHardware() || !hasHardwareHevc()) return asked;
+        HookStatus.bound(FAMILY, "software for every video skipped");
+        return 0;
+    }
+
+    private static int inHardwareIfAllowed(int picked, String format) {
+        if (picked == IN_HARDWARE || !allowsHardware() || !hasHardware(format)) return picked;
+        HookStatus.bound(FAMILY, "server's software decoder skipped");
+        return IN_HARDWARE;
+    }
+
+    private static boolean allowsHardware() {
+        return SettingsStatus.playbackQualityEnabled && Settings.HARDWARE_DECODE.get();
+    }
+
+    /** The report's line on the server's picks, or null before the player has asked for them. */
+    static String serverDecoderLine() {
+        if (!allSoftware && hevcPicked == NO_COUNT_YET && avcPicked == NO_COUNT_YET) return null;
+        String line = "Decoder TikTok's server picks: " + (allSoftware ? "software for every video"
+                : "HEVC " + decoderName(hevcPicked) + ", H.264 " + decoderName(avcPicked));
+        if (!allowsHardware()) return line;
+        return line + ". Allow hardware decoding at startup is on, and this phone "
+                + (hasHardwareHevc() ? "has a" : "has no") + " hardware HEVC decoder";
+    }
+
+    private static String decoderName(int picked) {
+        return picked == NO_COUNT_YET ? "not asked" : picked == IN_HARDWARE ? "hardware" : "software (" + picked + ")";
+    }
+
+    /** Whether this phone decodes each format in hardware, asked once per process. */
+    private static final Map<String, Boolean> HARDWARE = new ConcurrentHashMap<>();
+
+    static boolean hasHardwareHevc() {
+        return hasHardware(MediaFormat.MIMETYPE_VIDEO_HEVC);
+    }
+
+    private static boolean hasHardware(String format) {
+        Boolean known = HARDWARE.get(format);
+        if (known == null) {
+            known = findHardware(format);
+            HARDWARE.put(format, known);
+        }
+        return known;
+    }
+
+    /** Can't tell counts as none, which leaves TikTok's own choice as it is. */
+    private static boolean findHardware(String format) {
+        try {
+            for (MediaCodecInfo codec : new MediaCodecList(MediaCodecList.REGULAR_CODECS).getCodecInfos()) {
+                if (codec.isEncoder() || !decodes(codec, format) || !inHardware(codec)) continue;
+                String name = codec.getName();
+                Logger.printInfo(() -> "Allow hardware decoding at startup: the phone decodes " + format
+                        + " with " + name);
+                return true;
+            }
+            Logger.printInfo(() -> "Allow hardware decoding at startup: no hardware decoder for " + format
+                    + ", so TikTok's software one stays");
+        } catch (RuntimeException unreadable) {
+            Logger.printException(() -> "Allow hardware decoding at startup: couldn't list the phone's decoders",
+                    unreadable);
+        }
+        return false;
+    }
+
+    private static boolean decodes(MediaCodecInfo codec, String format) {
+        for (String type : codec.getSupportedTypes()) {
+            if (format.equalsIgnoreCase(type)) return true;
+        }
+        return false;
+    }
+
+    /** Android 10 and later say so themselves; before that, Android's own software decoders go by name. */
+    private static boolean inHardware(MediaCodecInfo codec) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) return codec.isHardwareAccelerated();
+        String name = codec.getName().toLowerCase(Locale.US);
+        return !name.startsWith("omx.google.") && !name.startsWith("c2.android.") && !name.contains(".sw.");
     }
 
     /**
@@ -572,6 +712,10 @@ public final class PlaybackQuality {
         @Override public List<String> lines() {
             List<String> lines = new ArrayList<>();
             if (!SettingsStatus.playbackQualityEnabled) return lines;
+            int count = startupCount;
+            if (count != NO_COUNT_YET && Settings.HARDWARE_DECODE.get()) lines.add(startupLine(count));
+            String decoder = serverDecoderLine();
+            if (decoder != null) lines.add(decoder);
             long cap = bitrateCap();
             synchronized (SEEN) {
                 if (cap == 0 && cut + noneUnder + single + unrated == 0) return lines;
@@ -608,6 +752,9 @@ public final class PlaybackQuality {
         }
         parsedForTests = 0;
         meteredState = null;
+        HARDWARE.clear();
+        startupCount = hevcPicked = avcPicked = NO_COUNT_YET;
+        allSoftware = false;
     }
 
     /**

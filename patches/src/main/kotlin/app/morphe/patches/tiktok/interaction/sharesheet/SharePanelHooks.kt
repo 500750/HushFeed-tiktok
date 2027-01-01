@@ -34,9 +34,9 @@ private const val VIEW = "Landroid/view/View;"
 private const val RECYCLER = "Landroidx/recyclerview/widget/RecyclerView;"
 private const val TOOLS = "Lapp/morphe/extension/tiktok/share/ShareSheetTools;"
 
-// ACTIONS_LIST_IDS in ShareSheetTools: 48.3.2 bxc (id/bxc, 0x7f0a0141, the panel's actions list;
-// 48.1.3 had it as ae1, 0x7f0a0138).
-internal val SHARE_ACTION_IDS = setOf(0x7f0a0141)
+// ACTIONS_LIST_IDS in ShareSheetTools: 48.4.2 cmc (id/cmc, 0x7f0a0144, the panel's actions list;
+// 48.3.2 and 48.3.3 had it as bxc, 0x7f0a0141, and 48.1.3 as ae1, 0x7f0a0138).
+internal val SHARE_ACTION_IDS = setOf(0x7f0a0144)
 
 internal data class SharePanelRow(val castIndex: Int, val register: Int)
 
@@ -183,9 +183,39 @@ internal fun MutableMethod.bindActionOrientation() {
     }
 }
 
+private const val PANEL_ASSEMS = "Lcom/ss/android/ugc/aweme/internalshare/impl/panel/assem/"
+private const val COMPACT = "Lapp/morphe/extension/tiktok/share/CompactShareSheet;"
+
+/** The two bars TikTok can put above the panel's rows, its own and the one its design library has. */
+internal val SHARE_TOP_BARS = listOf("${PANEL_ASSEMS}SharePanelNavBarAssem;", "${PANEL_ASSEMS}SharePanelTuxNavBarAssem;")
+
+internal fun Method.isTopBarCreated() =
+    name == "onViewCreated" && returnType == "V" && parameterTypes.map(CharSequence::toString) == listOf(VIEW)
+
+/** Hands the bar over as it's made (#784). */
+internal fun MutableMethod.handOverTopBar() = addInstruction(
+    0, "invoke-static/range { p1 .. p1 }, $COMPACT->bar($VIEW)V",
+)
+
+/** The Share sheet itself. The usual one has its bar in its own layout, where neither class above makes it. */
+internal const val SHARE_PANEL = "Lcom/ss/android/ugc/aweme/share/core/ui/SkeletonSharePanelFragment;"
+
+internal fun Method.isSharePanelCreated() =
+    name == "onViewCreated" && returnType == "V" &&
+        parameterTypes.map(CharSequence::toString) == listOf(VIEW, "Landroid/os/Bundle;")
+
+/** Hands the sheet's layout over before TikTok fills it. */
+internal fun MutableMethod.handOverPanel() = addInstruction(
+    0, "invoke-static/range { p1 .. p1 }, $COMPACT->panel($VIEW)V",
+)
+
 internal fun hookSharePanel() {
+    val bars = SHARE_TOP_BARS.map { type -> mutableClassDefBy(type).methods.single { it.isTopBarCreated() } }
+    val sheet = mutableClassDefBy(SHARE_PANEL).methods.single { it.isSharePanelCreated() }
     val method = resolveSharePanel(classDefByStrings(PANEL_MARKER))
     val panel = mutableClassDefBy(method.definingClass).findMutableMethodOf(method)
     panel.notifyPanelBound()
     panel.bindActionOrientation()
+    bars.forEach { it.handOverTopBar() }
+    sheet.handOverPanel()
 }

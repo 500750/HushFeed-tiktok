@@ -36,6 +36,8 @@ import com.ss.android.ugc.aweme.feed.model.Aweme;
 import com.ss.android.ugc.aweme.main.MainActivity;
 
 import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.List;
 
 import org.junit.After;
 import org.junit.Before;
@@ -118,6 +120,7 @@ public class AuthorRegionTest {
 
     @After
     public void tearDown() {
+        Params.HELD.clear();
         SettingsStatus.authorRegionEnabled = regionPatched;
     }
 
@@ -173,6 +176,27 @@ public class AuthorRegionTest {
 
         row.getChildAt(0).setVisibility(View.GONE);
         assertNull(AuthorRegion.findName(row));
+    }
+
+    /**
+     * #732: with Hide the creator's name on, the name is GONE, and the row stopped counting as the
+     * creator's, so the country and date line under the caption and its folded dot never came.
+     */
+    @Test
+    public void aNameHiddenByHideTheCreatorsNameStillMarksTheRow() {
+        LinearLayout row = feedRow("My path forward");
+        TextView name = (TextView) row.getChildAt(0);
+        try {
+            Settings.HIDE_FEED_AUTHOR.save(true);
+            FeedTextSize.authorBound(name);
+            assertEquals(View.GONE, name.getVisibility());
+            assertSame(name, AuthorRegion.findName(row));
+        } finally {
+            Settings.HIDE_FEED_AUTHOR.resetToDefault();
+            FeedTextSize.authorBound(name);
+            FeedTextSize.resetForTests();
+        }
+        assertEquals(View.VISIBLE, name.getVisibility());
     }
 
     @Test
@@ -571,10 +595,13 @@ public class AuthorRegionTest {
 
     /** Stands in for VideoItemParams, which hands the player its Aweme. */
     public static final class Params {
+        /** TikTok holds a row's post while it's up and the row only weakly, so one made here was at times collected first. */
+        static final List<Object> HELD = new ArrayList<>();
         public final Object aweme;
 
         Params(Object aweme) {
             this.aweme = aweme;
+            HELD.add(aweme);
         }
     }
 
@@ -1284,6 +1311,40 @@ public class AuthorRegionTest {
         }
     }
 
+    /** Hide the publish date (#784) took TikTok's date off the row, and the fallback put one back. */
+    @Test public void aHiddenPublishDateIsNotFilledBackIn() throws Exception {
+        boolean dates = SettingsStatus.alwaysShowPublishDateEnabled;
+        SettingsStatus.alwaysShowPublishDateEnabled = true;
+        Settings.ALWAYS_SHOW_PUBLISH_DATE.save(true);
+        try (var owner = Robolectric.buildActivity(DetailActivity.class).setup().visible()) {
+            Activity activity = owner.get();
+            Utils.setContext(activity);
+            FrameLayout container = new FrameLayout(activity);
+            LinearLayout row = feedRow("Sam");
+            container.addView(row);
+            activity.setContentView(container);
+            TextView date = (TextView) row.getChildAt(1);
+            date.setText("");
+            date.setVisibility(View.GONE);
+            AuthorRegion.install(activity);
+            RowComponent component = new RowComponent(container);
+            AuthorRegion.onRowBound(component, new Params(new BoundVideo("jp", false)));
+            Shadows.shadowOf(Looper.getMainLooper()).idle();
+            assertEquals(View.VISIBLE, date.getVisibility());
+
+            Settings.HIDE_PUBLISH_DATE.save(true);
+            AuthorRegion.onRowBound(component, new Params(new BoundVideo("gb", false)));
+            Shadows.shadowOf(Looper.getMainLooper()).idle();
+            assertEquals(View.GONE, date.getVisibility());
+            assertEquals("", date.getText().toString());
+        } finally {
+            SettingsStatus.alwaysShowPublishDateEnabled = dates;
+            Settings.ALWAYS_SHOW_PUBLISH_DATE.resetToDefault();
+            Settings.HIDE_PUBLISH_DATE.resetToDefault();
+            AuthorRegion.restore();
+        }
+    }
+
     @Test public void aSearchCardUsesItsOwnCountryAndDateRatherThanTheLastPlayingVideo() {
         boolean dates = SettingsStatus.alwaysShowPublishDateEnabled;
         SettingsStatus.alwaysShowPublishDateEnabled = true;
@@ -1348,7 +1409,7 @@ public class AuthorRegionTest {
             storyPager.addView(container);
             root.addView(storyPager, new FrameLayout.LayoutParams(400, 800));
             activity.setContentView(root);
-            FeedVisibility.resolveForTests(packageName, "48.3.3:q7a", homeTab.getId());
+            FeedVisibility.resolveForTests(packageName, "48.4.2:qmz", homeTab.getId());
             FeedVisibility.resolveForTests(packageName, "vp_story_collection", storyPager.getId());
             Utils.setContext(activity);
             AuthorRegion.install(activity);
@@ -1375,7 +1436,7 @@ public class AuthorRegionTest {
         } finally {
             AuthorRegion.restore();
             if (packageName != null) {
-                FeedVisibility.resolveForTests(packageName, "48.3.3:q7a", 0);
+                FeedVisibility.resolveForTests(packageName, "48.4.2:qmz", 0);
                 FeedVisibility.resolveForTests(packageName, "vp_story_collection", 0);
             }
             Settings.SHOW_AUTHOR_HANDLE.resetToDefault();
@@ -1399,5 +1460,41 @@ public class AuthorRegionTest {
         assertEquals("GB", AuthorRegion.seenRegion("@samsmith"));
         assertNull(AuthorRegion.seenRegion("someone.else"));
         AuthorRegion.forgetSeenRegions();
+    }
+
+    /**
+     * #777: with Show the handle instead of the name on, the next video's row showed the display
+     * name while it scrolled in and flicked to the handle as it settled. Every row bound off
+     * screen carries its own handle already, and gets its name back when the switch goes off.
+     */
+    @Test
+    public void theNextRowShowsTheHandleBeforeItScrollsIn() {
+        try {
+            Settings.SHOW_AUTHOR_HANDLE.save(true);
+            LinearLayout feed = new LinearLayout(context);
+            LinearLayout first = feedRow("First Creator");
+            LinearLayout next = feedRow("Next Creator");
+            LinearLayout other = feedRow("Something else");
+            feed.addView(first);
+            feed.addView(next);
+            feed.addView(other);
+            AuthorRegion.onRowBound(new RowComponent(first), new Params(playing("1", "first", "First Creator", null)));
+            AuthorRegion.onRowBound(new RowComponent(next), new Params(playing("2", "next.one", "Next Creator", null)));
+            AuthorRegion.onRowBound(new RowComponent(other), new Params(playing("3", "other", "Other Creator", null)));
+            TextView current = first.findViewById(NAME_ID);
+            TextView coming = next.findViewById(NAME_ID);
+            TextView unknown = other.findViewById(NAME_ID);
+
+            AuthorRegion.handlesOnOtherRows(feed, current);
+            assertEquals("the row on screen is decorate's to write", "First Creator", current.getText().toString());
+            assertEquals("@next.one", coming.getText().toString());
+            assertEquals("text that isn't the creator's name is left alone", "Something else", unknown.getText().toString());
+
+            Settings.SHOW_AUTHOR_HANDLE.save(false);
+            AuthorRegion.handlesOnOtherRows(feed, current);
+            assertEquals("Next Creator", coming.getText().toString());
+        } finally {
+            Settings.SHOW_AUTHOR_HANDLE.resetToDefault();
+        }
     }
 }

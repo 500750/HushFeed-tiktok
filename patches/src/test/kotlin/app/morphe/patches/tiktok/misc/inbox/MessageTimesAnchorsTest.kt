@@ -72,6 +72,11 @@ class MessageTimesAnchorsTest {
             assertEquals("$version: the holder getter is called the way its class takes it",
                 isInterfaceType(path.itemType) { classes[it] }, path.holderIsInterface)
             checkBridge(version, path, isInterfaceType(path.message.type) { classes[it] })
+            checkMessageBridge(version, path)
+            assertTrue(
+                "$version: ${message.type} says its id, which a kept message is known by",
+                message.methods.any { it.name == "getMsgId" && it.returnType == "J" && it.parameterTypes.isEmpty() },
+            )
         }
     }
 
@@ -98,6 +103,10 @@ class MessageTimesAnchorsTest {
         assertEquals(2, call.registerCount)
         assertEquals("$version: the row TikTok padded", padding.registerC, call.registerC)
         assertEquals("$version: and the bound item", bind.item, call.registerD)
+
+        // Keep unsent messages asks for the same rows (#833): the second time adds nothing.
+        patched.reportMessageRow(checkNotNull(patched.messageRowBind { it == bind.path.message.type }) { "$version: the hooked bind no longer reads" })
+        assertEquals("$version: hooked once", after.map { it.opcode }, patched.implementation!!.instructions.map { it.opcode })
     }
 
     /** The bridge on a stub shaped like the extension's `createdAt(Object)J`: two locals, then p0. */
@@ -137,6 +146,35 @@ class MessageTimesAnchorsTest {
         assertEquals(Opcode.RETURN_WIDE, code[12].opcode)
         assertEquals("$version: nothing found answers 0", listOf(Opcode.CONST_WIDE_16, Opcode.RETURN_WIDE), code.subList(13, 15).map { it.opcode })
         assertEquals(emptyList<BridgeTypeFlow.Problem>(), BridgeTypeFlow.check(bridge))
+        assertTrue("$version: filled in once", !stub.readsMessageItem() && bridge.readsMessageItem())
+    }
+
+    /** The bridge the unsent bin asks (#833), on a stub shaped like the extension's `messageOf(Object)Object`. */
+    private fun checkMessageBridge(version: String, path: MessagePath) {
+        val stub = MutableMethod(
+            ImmutableMethod(
+                MESSAGE_TIMES, "messageOf", listOf(ImmutableMethodParameter("Ljava/lang/Object;", null, null)), "Ljava/lang/Object;",
+                AccessFlags.PRIVATE.value or AccessFlags.STATIC.value, null, null,
+                ImmutableMethodImplementation(2, emptyList(), null, null),
+            ),
+        ).apply {
+            addInstructions(
+                """
+                    const/4 v0, 0x0
+                    return-object v0
+                """,
+            )
+        }
+        val bridge = stub.cloneMutable(additionalRegisters = 2)
+        bridge.writeMessageBridge(path)
+        val code = bridge.implementation!!.instructions.toList()
+        assertEquals(path.itemType, code[0].getReference<TypeReference>()!!.type)
+        assertEquals(path.holder.toString(), code[3].getReference<MethodReference>().toString())
+        assertEquals(path.inner.toString(), code[6].getReference<FieldReference>().toString())
+        assertEquals(path.message.toString(), code[8].getReference<FieldReference>().toString())
+        assertEquals("$version: the message, or null", listOf(Opcode.RETURN_OBJECT, Opcode.CONST_4, Opcode.RETURN_OBJECT), code.subList(10, 13).map { it.opcode })
+        assertEquals(emptyList<BridgeTypeFlow.Problem>(), BridgeTypeFlow.check(bridge))
+        assertTrue(!stub.readsMessageItem() && bridge.readsMessageItem())
     }
 
     @Test
@@ -162,12 +200,12 @@ class MessageTimesAnchorsTest {
         assertNull("a jump back", bind(writesItem = false, paddings = 1, flags = true, loops = true).messageRowBind { it == MESSAGE_TYPE })
     }
 
-    private val ITEM = "LX/0JPR;"
-    private val HOLDER = "LX/12qy;"
-    private val INNER = "LX/12ik;"
-    private val MESSAGE_TYPE = "LX/0Doh;"
-    private val SPACING = "LX/12if;"
-    private val FLAGS = "LX/12v6;"
+    private val ITEM = "LX/0OpM;"
+    private val HOLDER = "LX/0OoN;"
+    private val INNER = "LX/0OoV;"
+    private val MESSAGE_TYPE = "LX/0EGA;"
+    private val SPACING = "LX/0ORx;"
+    private val FLAGS = "LX/0fJj;"
 
     /**
      * A bind cut down to the part the reader looks at, as 47.9.3 has it, in four registers: the

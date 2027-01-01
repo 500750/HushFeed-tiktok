@@ -72,8 +72,8 @@ public class CollapsibleBarTest {
     private static final Map<String, Integer> IDS = new LinkedHashMap<>();
     static {
         String[] names = {"view_rootview", "widget_container", "viewpager_container", "video_seek_bar",
-                "48.3.3:ee8", "48.3.3:q7i", "48.3.3:eed", "48.3.3:dis", "48.3.3:n1g", "48.3.3:gl_", "48.3.3:hxa",
-                "48.3.3:gev", "48.3.3:xxq", "videomusiccoverblock", "48.3.3:n15"};
+                "48.4.2:f3x", "48.4.2:qn7", "48.4.2:f43", "48.4.2:e86", "48.4.2:nlb", "48.4.2:h9n", "48.4.2:ik_",
+                "48.4.2:h38", "48.4.2:y_m", "videomusiccoverblock", "48.4.2:nl0"};
         for (int i = 0; i < names.length; i++) IDS.put(names[i], 0x7f0a7660 + i);
     }
     private static final int HOME_ID = 0x7f0a7680;
@@ -97,7 +97,7 @@ public class CollapsibleBarTest {
     private final class Cell {
         final FrameLayout root = new FrameLayout(activity);
         final FrameLayout layer = new FrameLayout(activity);
-        final View caption = view("48.3.3:dis");
+        final View caption = view("48.4.2:e86");
         final LinearLayout rail = new LinearLayout(activity);
         final View share;
         final View disc = view("videomusiccoverblock");
@@ -108,18 +108,18 @@ public class CollapsibleBarTest {
             layer.setId(id("widget_container"));
             root.addView(layer);
             add(caption, 700, 161, Gravity.START, keptUp);
-            rail.setId(id("48.3.3:n1g"));
+            rail.setId(id("48.4.2:nlb"));
             rail.setOrientation(LinearLayout.VERTICAL);
-            button("48.3.3:hxa");
-            button("48.3.3:gev");
-            share = button("48.3.3:xxq");
+            button("48.4.2:ik_");
+            button("48.4.2:h38");
+            share = button("48.4.2:y_m");
             add(rail, 160, 480, Gravity.END, keptUp + 150);
             add(disc, 160, 130, Gravity.END, keptUp + 20);
         }
 
         private View button(String name) {
             FrameLayout slot = new FrameLayout(activity);
-            slot.setId(id("48.3.3:gl_"));
+            slot.setId(id("48.4.2:h9n"));
             View button = view(name);
             slot.addView(button);
             rail.addView(slot, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 160));
@@ -157,11 +157,11 @@ public class CollapsibleBarTest {
         Settings.SEE_THROUGH_BOTTOM_BAR.resetToDefault();
         Settings.FLOATING_BOTTOM_BAR.resetToDefault();
         Settings.PAGES_UNDER_BOTTOM_BAR.resetToDefault();
-        Settings.BOTTOM_VIDEO_ACTIONS.resetToDefault();
+        Settings.VIDEO_BUTTONS_PLACE.resetToDefault();
         Settings.FEED_LOCK.resetToDefault();
         SettingsStatus.videoOverlaysEnabled = overlays;
         for (String name : IDS.keySet()) VideoOverlayHider.resolveForTests(name, 0);
-        FeedVisibility.resolveForTests(activity.getPackageName(), "48.3.3:q7a", 0);
+        FeedVisibility.resolveForTests(activity.getPackageName(), "48.4.2:qmz", 0);
         SeeThroughBottomBar.reset();
         controller.pause().stop().destroy();
     }
@@ -172,7 +172,7 @@ public class CollapsibleBarTest {
         controller = Robolectric.buildActivity(Activity.class).setup().visible();
         activity = controller.get();
         Utils.setContext(activity);
-        FeedVisibility.resolveForTests(activity.getPackageName(), "48.3.3:q7a", HOME_ID);
+        FeedVisibility.resolveForTests(activity.getPackageName(), "48.4.2:qmz", HOME_ID);
         mask = new FrameLayout(activity);
         content = new FrameLayout(activity);
         LinearLayout column = new LinearLayout(activity);
@@ -183,13 +183,13 @@ public class CollapsibleBarTest {
         cell = new Cell(keptUp);
         pager.addView(cell.root);
         column.addView(pager, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-        strip = view("48.3.3:ee8");
+        strip = view("48.4.2:f3x");
         column.addView(strip, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, stripHeight));
         content.addView(column);
         mask.addView(content);
-        mask.addView(view("48.3.3:eed"), bottom(1, BAR));
+        mask.addView(view("48.4.2:f43"), bottom(1, BAR));
         bar = new LinearLayout(activity);
-        bar.setId(id("48.3.3:q7i"));
+        bar.setId(id("48.4.2:qn7"));
         bar.setBackgroundColor(Color.BLACK);
         for (int i = 0; i < 5; i++) {
             View tab = new View(activity);
@@ -358,8 +358,8 @@ public class CollapsibleBarTest {
     @Test
     public void aShortPictureComesDownWithTheBar() {
         VideoOverlayHider.resolveForTests("player_view", 0x7f0a7690);
-        VideoOverlayHider.resolveForTests("48.3.3:fkz", FeedCellTree.TOP_ID);
-        VideoOverlayHider.resolveForTests("48.3.3:fkj", FeedCellTree.BOTTOM_ID);
+        VideoOverlayHider.resolveForTests("48.4.2:g9i", FeedCellTree.TOP_ID);
+        VideoOverlayHider.resolveForTests("48.4.2:g93", FeedCellTree.BOTTOM_ID);
         try {
             for (boolean seeThrough : new boolean[] {true, false}) {
                 CollapsibleBar.resetForTests();
@@ -371,7 +371,7 @@ public class CollapsibleBarTest {
                 player.addView(video, new FrameLayout.LayoutParams(WIDTH, WIDTH, Gravity.CENTER));
                 LinearLayout column = FeedCellTree.videoColumn(activity, player);
                 cell.root.addView(column, 0);
-                FullScreenPill pill = new FullScreenPill(activity, cell.layer, id("48.3.3:dis"), 161, 0);
+                FullScreenPill pill = new FullScreenPill(activity, cell.layer, id("48.4.2:e86"), 161, 0);
                 Settings.SEE_THROUGH_BOTTOM_BAR.save(seeThrough);
                 turnOn();
                 float up = (HEIGHT - BAR - WIDTH) / 2f;
@@ -413,7 +413,7 @@ public class CollapsibleBarTest {
                 assertEquals("a blank was left hidden", View.INVISIBLE, column.getChildAt(2).getVisibility());
             }
         } finally {
-            for (String name : new String[] {"player_view", "48.3.3:fkz", "48.3.3:fkj"}) {
+            for (String name : new String[] {"player_view", "48.4.2:g9i", "48.4.2:g93"}) {
                 VideoOverlayHider.resolveForTests(name, 0);
             }
         }
@@ -451,8 +451,8 @@ public class CollapsibleBarTest {
 
     private void tallPictureComesDown(String what, int status, int height, float moved) {
         VideoOverlayHider.resolveForTests("player_view", 0x7f0a7690);
-        VideoOverlayHider.resolveForTests("48.3.3:fkz", FeedCellTree.TOP_ID);
-        VideoOverlayHider.resolveForTests("48.3.3:fkj", FeedCellTree.BOTTOM_ID);
+        VideoOverlayHider.resolveForTests("48.4.2:g9i", FeedCellTree.TOP_ID);
+        VideoOverlayHider.resolveForTests("48.4.2:g93", FeedCellTree.BOTTOM_ID);
         try {
             CollapsibleBar.resetForTests();
             Settings.BOTTOM_BAR_COLLAPSED.save(false);
@@ -498,7 +498,7 @@ public class CollapsibleBarTest {
             settle();
             assertEquals(what + ": the video's column was left padded", 0, column.getPaddingBottom());
         } finally {
-            for (String name : new String[] {"player_view", "48.3.3:fkz", "48.3.3:fkj"}) {
+            for (String name : new String[] {"player_view", "48.4.2:g9i", "48.4.2:g93"}) {
                 VideoOverlayHider.resolveForTests(name, 0);
             }
         }
@@ -567,6 +567,45 @@ public class CollapsibleBarTest {
         animations(0f);
         press(arrow());
         assertAway();
+    }
+
+    /** #784: the buttons come down with the bar as it slides away, not all at once on the first frame. */
+    @Test
+    public void theButtonsComeDownWithTheBarRatherThanAheadOfIt() {
+        // The disc at the cell's foot, as on the S22, where the column only had 24 px to go
+        // before the arrow and got there in the slide's first frames.
+        ((FrameLayout.LayoutParams) cell.disc.getLayoutParams()).bottomMargin = 0;
+        cell.disc.requestLayout();
+        idle();
+        turnOn();
+        float up = top(cell.share);
+        float discUp = top(cell.disc);
+        ShadowChoreographer.setPaused(true);
+        press(arrow());
+        StringBuilder path = new StringBuilder();
+        float early = Float.NaN;
+        float earlyDisc = Float.NaN;
+        for (int at = 5; at <= 400; at += 5) {
+            frames(5);
+            float now = top(cell.share) - up;
+            if (at <= 60) path.append(at).append("ms bar ").append(bar.getTranslationY()).append(" share ").append(now).append("; ");
+            if (at == 40) {
+                early = now;
+                earlyDisc = top(cell.disc) - discUp;
+            }
+        }
+        ShadowChoreographer.setPaused(false);
+        settle();
+        assertAway();
+        float last = top(cell.share) - up;
+        float lastDisc = top(cell.disc) - discUp;
+        assertTrue("the buttons didn't come down at all: " + last, last > 0f);
+        assertTrue("the disc is under the arrow", end(cell.disc) <= top(arrow()));
+        // 40 ms into a 200 ms slide that slows as it goes, the bar has made about a third of its way.
+        assertTrue("the buttons landed ahead of the bar (" + early + " of " + last + " after 40 ms): " + path,
+                early > 0f && early < last * 0.55f);
+        assertTrue("the disc landed ahead of the bar (" + earlyDisc + " of " + lastDisc + ")",
+                earlyDisc > 0f && earlyDisc < lastDisc * 0.55f);
     }
 
     @Test
@@ -653,7 +692,7 @@ public class CollapsibleBarTest {
         return end;
     }
 
-    /** Shop's outer list on 48.3.3: a header, a row of tabs, and a page as high as the list less that row. */
+    /** Shop's outer list on 48.4.2: a header, a row of tabs, and a page as high as the list less that row. */
     private static final class Mall extends ScrollView {
         static final int HEADER = 928, TABS = 113;
         private final View page;
@@ -676,7 +715,7 @@ public class CollapsibleBarTest {
         }
     }
 
-    /** Inbox on 48.3.3: a header, the list, and a space the bar's height under them. */
+    /** Inbox on 48.4.2: a header, the list, and a space the bar's height under them. */
     private LinearLayout inbox(View list) {
         LinearLayout page = new LinearLayout(activity);
         page.setOrientation(LinearLayout.VERTICAL);
@@ -1030,7 +1069,7 @@ public class CollapsibleBarTest {
 
     /**
      * Home's LIVE tab pages through rooms in a layout of TikTok's own that scrolls (LX/1Q3e on
-     * 48.3.3). A room's picture fills it, and its controls stay where TikTok has them.
+     * 48.4.2). A room's picture fills it, and its controls stay where TikTok has them.
      */
     @Test
     public void aLiveRoomsControlsStayWhereTheyAreWhileTheBarIsAway() {
@@ -1147,7 +1186,7 @@ public class CollapsibleBarTest {
         assertEquals("an empty strip where the bar was", HEIGHT, end(products), 0f);
     }
 
-    /** Shop on 48.3.3 stops 9dp over the bar, by a margin, and shows no list until it has loaded. */
+    /** Shop on 48.4.2 stops 9dp over the bar, by a margin, and shows no list until it has loaded. */
     @Test
     public void shopHasTheBarsPlaceWhileItsAway() {
         turnOn();
@@ -1344,7 +1383,7 @@ public class CollapsibleBarTest {
      */
     @Test
     public void aLivePreviewReachesTheEdgeOnceTheBarIsAway() {
-        VideoOverlayHider.resolveForTests("48.3.3:pmi", LIVE_CAPTION_ID);
+        VideoOverlayHider.resolveForTests("48.4.2:q45", LIVE_CAPTION_ID);
         try {
             for (boolean seeThrough : new boolean[] {false, true}) {
                 CollapsibleBar.resetForTests();
@@ -1394,7 +1433,7 @@ public class CollapsibleBarTest {
                 assertEquals("the switch going off left it moved", 0f, stream.getTranslationY(), 0f);
             }
         } finally {
-            VideoOverlayHider.resolveForTests("48.3.3:pmi", 0);
+            VideoOverlayHider.resolveForTests("48.4.2:q45", 0);
         }
     }
 
@@ -1404,8 +1443,8 @@ public class CollapsibleBarTest {
      */
     @Test
     public void withASolidBarTheFullVideosSwitchHoldsNoLiveBack() {
-        VideoOverlayHider.resolveForTests("48.3.3:pmi", LIVE_CAPTION_ID);
-        Settings.ONLY_FULL_VIDEOS_UNDER_BARS.save(true);
+        VideoOverlayHider.resolveForTests("48.4.2:q45", LIVE_CAPTION_ID);
+        Settings.FEED_VIDEOS_UNDER_BAR.save("shorter_stay");
         try {
             open(BAR, 0);
             cell.root.removeView(cell.layer);
@@ -1423,8 +1462,8 @@ public class CollapsibleBarTest {
             assertAway();
             assertEquals(HEIGHT, end(stream), 0f);
         } finally {
-            Settings.ONLY_FULL_VIDEOS_UNDER_BARS.resetToDefault();
-            VideoOverlayHider.resolveForTests("48.3.3:pmi", 0);
+            Settings.FEED_VIDEOS_UNDER_BAR.resetToDefault();
+            VideoOverlayHider.resolveForTests("48.4.2:q45", 0);
         }
     }
 
@@ -1444,7 +1483,7 @@ public class CollapsibleBarTest {
 
     @Test
     public void aSearchStripEndsShortOfTheArrow() {
-        View search = view("48.3.3:n15");
+        View search = view("48.4.2:nl0");
         cell.add(search, ViewGroup.LayoutParams.MATCH_PARENT, 90, Gravity.START, 0);
         search.setPaddingRelative(8, 0, 12, 0);
         turnOn();
@@ -1457,7 +1496,7 @@ public class CollapsibleBarTest {
 
     @Test
     public void aRowOfButtonsGoesToTheBottomClearOfTheArrow() {
-        Settings.BOTTOM_VIDEO_ACTIONS.save(true);
+        Settings.VIDEO_BUTTONS_PLACE.save("below");
         turnOn();
         View row = (View) cell.share.getParent().getParent();
         assertTrue("the buttons never moved", row instanceof BottomVideoActions);
@@ -1482,7 +1521,7 @@ public class CollapsibleBarTest {
         int rise = SeeThroughBottomBar.riseOver(bar);
         assertTrue("no pill", rise > 0);
         int pillEnd = bar.getWidth() - bar.getPaddingEnd() - SeeThroughBottomBar.sidePx(
-                bar.getWidth() - bar.getPaddingEnd(), activity.getResources().getDisplayMetrics().density);
+                bar.getWidth() - bar.getPaddingEnd(), activity.getResources().getDisplayMetrics().density, "standard");
         assertTrue("the arrow lies over the pill", pillEnd <= left(arrow()));
         assertTrue(seekRow.getTranslationY() < 0f);
         String before = page();

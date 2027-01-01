@@ -6,6 +6,7 @@ package app.morphe.extension.tiktok.feed;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
+import static org.robolectric.Shadows.shadowOf;
 
 import static app.morphe.extension.tiktok.feed.FeedCellTree.BAR_TOP;
 import static app.morphe.extension.tiktok.feed.FeedCellTree.BLANK;
@@ -15,20 +16,26 @@ import static app.morphe.extension.tiktok.feed.FeedCellTree.WIDTH;
 
 import android.app.Activity;
 import android.graphics.SurfaceTexture;
+import android.os.Looper;
 import android.view.Surface;
 import android.view.SurfaceControl;
 import android.view.SurfaceView;
+import android.view.TextureView;
 import android.view.View;
 import android.view.ViewGroup;
 
 import app.morphe.extension.shared.Utils;
+import app.morphe.extension.shared.settings.BooleanSetting;
 import app.morphe.extension.shared.settings.PausedProcess;
 import app.morphe.extension.shared.settings.Setting;
 import app.morphe.extension.tiktok.SettingsContextRule;
 import app.morphe.extension.tiktok.download.PlayerLayers;
+import app.morphe.extension.tiktok.interaction.VideoFit;
 import app.morphe.extension.tiktok.settings.Settings;
 import app.morphe.extension.tiktok.settings.SettingsStatus;
 
+import java.util.ArrayList;
+import java.util.List;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
@@ -80,7 +87,7 @@ public class ShortPictureOverBarTest {
         PausedProcess.set(false);
         for (Setting<?> setting : new Setting<?>[] {Settings.SEE_THROUGH_BOTTOM_BAR,
                 Settings.SEE_THROUGH_STATUS_BAR, Settings.HIDE_STATUS_BAR, Settings.FIT_VIDEO_TO_SCREEN,
-                Settings.FIT_BELOW_TOP_TABS, Settings.ONLY_FULL_VIDEOS_UNDER_BARS, Settings.FLOATING_BOTTOM_BAR}) setting.resetToDefault();
+                Settings.FIT_BELOW_TOP_TABS, Settings.FEED_VIDEOS_UNDER_BAR, Settings.FLOATING_BOTTOM_BAR}) setting.resetToDefault();
         feed.settle();
         boolean back = feed.asTikTokHasIt();
         SettingsStatus.videoFitEnabled = fits;
@@ -432,6 +439,163 @@ public class ShortPictureOverBarTest {
         feed.settle();
         assertEquals("not right under the tabs", tabs, feed.middle(feed.surface) - tall / 2f, 1f);
         assertEquals("its stickers stayed behind", feed.middle(feed.surface), feed.middle(feed.sticker), 1f);
+    }
+
+    /**
+     * Blend, Stretch and Keep the middle grow a video only into a space near its own shape. A
+     * nearly square one under both see-through bars is too far from the whole cell's shape and
+     * near enough to the space between its blanks: the blanks were taken and given back on every
+     * pass, and the video changed size each time (#821).
+     */
+    @Test
+    public void aVideoGrownOnlyBetweenItsBlanksKeepsOneSize() {
+        SettingsStatus.videoFitEnabled = true;
+        Settings.SEE_THROUGH_STATUS_BAR.save(true);
+        Settings.SEE_THROUGH_BOTTOM_BAR.save(true);
+        Settings.BLEND_VIDEO_TO_SCREEN.save(true);
+        int tall = 1120;
+        try {
+            feed.playShort(WIDTH, tall);
+            feed.settle();
+            bind(WIDTH, tall);
+            settleFitted();
+            int height = feed.surface.getHeight();
+            int space = feed.space.getHeight();
+            assertTrue("it wasn't grown between its blanks: " + height, height > tall);
+            for (int pass = 0; pass < 4; pass++) {
+                settleFitted();
+                assertEquals("pass " + pass + ": its blank", View.INVISIBLE, feed.top.getVisibility());
+                assertEquals("pass " + pass + ": the space", space, feed.space.getHeight());
+                assertEquals("pass " + pass + ": the video", height, feed.surface.getHeight());
+            }
+        } finally {
+            Settings.BLEND_VIDEO_TO_SCREEN.resetToDefault();
+            bind(WIDTH, tall);
+        }
+    }
+
+    private static void forgetKeepMiddle() throws Exception {
+        java.lang.reflect.Method reset = Class.forName("app.morphe.extension.tiktok.interaction.KeepMiddle")
+                .getDeclaredMethod("resetForTests");
+        reset.setAccessible(true);
+        reset.invoke(null);
+    }
+
+    /**
+     * A 3:4 video on a 720 by 1608 phone with both see-through bars, Only shorter ones stay, a 44 dp
+     * bar and Keep the middle unstretched: its space went 1608, 1254, 1168 and back, 37,436 times in
+     * one run (#808), and the video changed size with it. Every way to cover the screen is checked
+     * against every choice for the videos under the bar, and shapes on both sides of what each takes.
+     */
+    @Test
+    @Config(sdk = 33, qualifiers = "w360dp-h804dp-xhdpi")
+    public void aVideoGrownOnASmallPhoneKeepsOneSizeWhateverGrowsIt() throws Exception {
+        int width = 720, blank = 177;
+        feed.settle();
+        feed = new FeedCellTree(feed.activity, width, 1608, 88);
+        SettingsStatus.videoFitEnabled = true;
+        BooleanSetting[] ways = {Settings.KEEP_MIDDLE_VIDEO_TO_SCREEN, Settings.BLEND_VIDEO_TO_SCREEN,
+                Settings.STRETCH_VIDEO_TO_SCREEN, Settings.FILL_VIDEO_TO_SCREEN};
+        Settings.SEE_THROUGH_STATUS_BAR.save(true);
+        Settings.SEE_THROUGH_BOTTOM_BAR.save(true);
+        List<String> moved = new ArrayList<>();
+        try {
+            for (BooleanSetting way : ways) {
+                way.save(true);
+                for (boolean window : new boolean[] {true, false}) {
+                    forgetKeepMiddle();
+                    // Keep the middle's shader needs the picture in the window, as TikTok plays it from a restart on.
+                    if (window) VideoFit.videoSurfaceGate("player_enable_surface_surfaceview", 1);
+                    for (String under : new String[] {"shorter_stay", "all", "none"}) {
+                        Settings.FEED_VIDEOS_UNDER_BAR.save(under);
+                        for (int tall : new int[] {960, 800, 900, 1024, 1080, 1152, 1200, 1254, 1280, 1400}) {
+                            feed.play(window ? new TextureView(feed.activity) : new SurfaceView(feed.activity),
+                                    width, tall, blank, blank);
+                            bind(width, tall);
+                            settleFitted();
+                            String first = sizes();
+                            for (int pass = 0; pass < 4; pass++) {
+                                settleFitted();
+                                if (first.equals(sizes())) continue;
+                                moved.add(way.key + (window ? "" : " on its own layer") + ", " + under + ", "
+                                        + tall + ": " + first + " became " + sizes());
+                                break;
+                            }
+                        }
+                    }
+                }
+                way.resetToDefault();
+            }
+            assertEquals("videos that changed size with nothing changed around them", "", String.join("\n", moved));
+
+            // The case the report was about grows its video, in a space that leaves the bar its rows.
+            Settings.KEEP_MIDDLE_VIDEO_TO_SCREEN.save(true);
+            Settings.FEED_VIDEOS_UNDER_BAR.save("shorter_stay");
+            forgetKeepMiddle();
+            VideoFit.videoSurfaceGate("player_enable_surface_surfaceview", 1);
+            feed.play(new TextureView(feed.activity), width, 960, blank, blank);
+            bind(width, 960);
+            settleFitted();
+            assertTrue("not grown: " + sizes(), feed.surface.getHeight() > 960);
+            assertEquals("its blank", View.INVISIBLE, feed.top.getVisibility());
+        } finally {
+            for (BooleanSetting way : ways) way.resetToDefault();
+            forgetKeepMiddle();
+            bind(width, 960);
+        }
+    }
+
+    /** How big the space and the video in it are, and whether its blanks are there. */
+    private String sizes() {
+        return "space " + feed.space.getHeight() + " video " + feed.surface.getWidth() + "x" + feed.surface.getHeight()
+                + " blanks " + (feed.top.getVisibility() == View.GONE ? "gone" : "there");
+    }
+
+    /** TikTok binding the video: the size it works out, through the fit, written into the video's view. */
+    private void bind(int width, int height) {
+        Sizing sized = (Sizing) VideoFit.fitted(feed.surface, new Sizing(width, height));
+        ViewGroup.LayoutParams params = feed.surface.getLayoutParams();
+        params.width = sized.getWidth();
+        params.height = sized.getHeight();
+        feed.surface.setLayoutParams(params);
+        feed.layOut();
+    }
+
+    /** A pass, then the fit worked out again for the space it left, as the app runs them. */
+    private void settleFitted() {
+        for (int i = 0; i < 3; i++) {
+            VideoOverlayHider.applyTo(feed.activity);
+            feed.layOut();
+            shadowOf(Looper.getMainLooper()).idle();
+            feed.layOut();
+        }
+    }
+
+    /** TikTok's sizing for the video's view, with the copy its data class has. */
+    public static final class Sizing {
+        private final int width;
+        private final int height;
+        private final Float translateX;
+        private final Float translateY;
+
+        Sizing(int width, int height) { this(width, height, 0f, 0f); }
+
+        Sizing(int width, int height, Float translateX, Float translateY) {
+            this.width = width;
+            this.height = height;
+            this.translateX = translateX;
+            this.translateY = translateY;
+        }
+
+        public int getWidth() { return width; }
+        public int getHeight() { return height; }
+        public Float getTranslateX() { return translateX; }
+        public Float getTranslateY() { return translateY; }
+        public Object getResultOperator() { return null; }
+
+        public Sizing copy(int width, int height, Float translateX, Float translateY, Object operator) {
+            return new Sizing(width, height, translateX, translateY);
+        }
     }
 
     /** A landscape video in a view as tall as the space, with TikTok's player leaving the bars inside it. */

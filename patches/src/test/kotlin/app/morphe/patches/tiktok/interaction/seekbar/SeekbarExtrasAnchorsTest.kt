@@ -64,15 +64,15 @@ class SeekbarExtrasAnchorsTest {
             assertEquals("Lcom/ss/android/ugc/aweme/feed/model/Aweme;", bottomFields["LLLFFI"])
             assertEquals("Z", bottomFields["LLJLLL"])
             assertTrue("Landscape player delegate", "LLLIILIL" in bottomFields)
-            assertTrue(build.byType.getValue("LX/050x;").methods.any {
-                it.name == "LIZ" && it.parameterTypes == listOf("LX/03Ll;", "Ljava/lang/Class;", "Ljava/lang/String;")
+            assertTrue(build.byType.getValue("LX/05VQ;").methods.any {
+                it.name == "LIZ" && it.parameterTypes == listOf("LX/03jd;", "Ljava/lang/Class;", "Ljava/lang/String;")
             })
             assertTrue(build.byType.containsKey(landscape + "component/ability/LandscapeFeedPlayerAbility;"))
             val component = build.byType.values.single { it.type.endsWith("/LandscapeFeedPlayerComponent;") }
-            val pager = component.methods.single { it.name == "Et" && it.parameterTypes.isEmpty() }
+            val pager = component.methods.single { it.name == "Vt" && it.parameterTypes.isEmpty() }
             assertTrue(component.methods.any { it.name == "getPlayerManager" && it.parameterTypes.isEmpty() })
             val currentHolder = build.byType.getValue(pager.returnType).methods.single {
-                it.name == "LJLJLJ" && it.parameterTypes.isEmpty()
+                it.name == "LJLJJL" && it.parameterTypes.isEmpty()
             }
             assertTrue(build.byType.getValue(currentHolder.returnType).methods.any {
                 it.name == "getAweme" && it.parameterTypes.isEmpty() &&
@@ -80,7 +80,7 @@ class SeekbarExtrasAnchorsTest {
             })
             val landscapePanel = build.byType.getValue(landscape + "LandscapeFragmentPanel;")
             assertTrue(landscapePanel.methods.any {
-                it.name == "t3" && it.parameterTypes.isEmpty() && it.returnType == "LX/03Ll;"
+                it.name == "B3" && it.parameterTypes.isEmpty() && it.returnType == "LX/03jd;"
             })
             val fields = owner.fields.associate { it.name to it.type }
             assertEquals("Lcom/ss/android/ugc/aweme/feed/model/Aweme;", fields["LLJZIJLIL"])
@@ -103,7 +103,7 @@ class SeekbarExtrasAnchorsTest {
             val style = build.method(showType.barStyle())
             val arguments = style.styleArguments()
             assertEquals(
-                listOf("lineHeight", "lineHeight", "handleSide", "handleSide", "handleCorner"),
+                listOf("color", "lineHeight", "lineHeight", "handleSide", "handleSide", "handleCorner", "color"),
                 arguments.map { it.call },
             )
             val liveness = RegisterLiveness.of(style)
@@ -112,7 +112,7 @@ class SeekbarExtrasAnchorsTest {
                     argument.register in liveness.liveInto(argument.index + 1))
                 assertFalse("${apk.name}: a branch goes straight to the ${argument.call} setter", style.jumpedTo(argument.index))
             }
-            val handle = arguments.filter { it.call != "lineHeight" }
+            val handle = arguments.filter { it.call.startsWith("handle") }
             assertEquals("${apk.name}: the handle's sizes share a register", 3, handle.map { it.register }.toSet().size)
 
             val instructions = style.implementation!!.instructions.toList()

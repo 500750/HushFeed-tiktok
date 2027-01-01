@@ -32,12 +32,13 @@ public final class OwnedShareActions {
         return ShareBlockAuthor.owns(action) || ShareSaveCover.owns(action) || ShareSaveSound.owns(action)
                 || ShareLiveQuality.owns(action) || ShareMakeSticker.owns(action)
                 || ShareSaveEpisodes.owns(action) || ShareLiveButtons.owns(action)
-                || ShareFullScreen.owns(action);
+                || ShareFullScreen.owns(action) || ShareHoldShortcuts.owns(action);
     }
 
     public static String key(Object action) {
         if (ShareFullScreen.owns(action)) return ShareFullScreen.KEY;
-        String key = ShareBlockAuthor.key(action);
+        String key = ShareHoldShortcuts.key(action);
+        if (key == null) key = ShareBlockAuthor.key(action);
         if (key == null) key = ShareSaveCover.key(action);
         if (key == null) key = ShareSaveSound.key(action);
         if (key == null) key = ShareMakeSticker.key(action);
@@ -48,7 +49,8 @@ public final class OwnedShareActions {
 
     public static String label(Object action) {
         if (ShareFullScreen.owns(action)) return ShareFullScreen.label();
-        String label = ShareBlockAuthor.label(action);
+        String label = ShareHoldShortcuts.label(action);
+        if (label == null) label = ShareBlockAuthor.label(action);
         if (label == null) label = ShareSaveCover.label(action);
         if (label == null) label = ShareSaveSound.label(action);
         if (label == null) label = ShareMakeSticker.label(action);
@@ -59,6 +61,7 @@ public final class OwnedShareActions {
 
     public static boolean click(Object action, Context context, Object sharePackage) {
         return ShareFullScreen.click(action, context, sharePackage)
+                || ShareHoldShortcuts.click(action, context, sharePackage)
                 || ShareBlockAuthor.click(action, context, sharePackage)
                 || ShareSaveCover.click(action, context, sharePackage)
                 || ShareSaveSound.click(action, context, sharePackage)
@@ -68,7 +71,7 @@ public final class OwnedShareActions {
                 || ShareLiveQuality.click(action, context, sharePackage);
     }
 
-    /** {@link #click} for a click that takes the share package before the context (48.3.3). */
+    /** {@link #click} for a click that takes the share package before the context (48.4.2). */
     public static boolean clickPackageFirst(Object action, Object sharePackage, Context context) {
         return click(action, context, sharePackage);
     }
@@ -91,6 +94,10 @@ public final class OwnedShareActions {
             ShareFullScreen.bindIcon(image);
             return;
         }
+        if (ShareHoldShortcuts.owns(action)) {
+            ShareHoldShortcuts.bindIcon(action, image);
+            return;
+        }
         ShareBlockAuthor.bindIcon(action, image);
         ShareSaveCover.bindIcon(action, image);
         ShareSaveSound.bindIcon(action, image);
@@ -103,6 +110,14 @@ public final class OwnedShareActions {
     /** Replaced with the reviewed native Report carrier constructor by the patch. */
     static Object newAction(Activity activity, Object aweme) {
         return null;
+    }
+
+    /**
+     * Taps {@code action}, one of TikTok's own share actions. Replaced by the patch with the call the
+     * share sheet makes on it, so false means this build has no such call.
+     */
+    static boolean nativeClick(Object action, Object sharePackage, Context context) {
+        return false;
     }
 
     /** A menu row model and the owned carrier it was copied from, both held weakly. */

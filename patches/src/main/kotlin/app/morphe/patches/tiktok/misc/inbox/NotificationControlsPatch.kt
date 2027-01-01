@@ -187,7 +187,6 @@ val notificationControlsPatch = bytecodePatch(
         )
         DmCommonBannerUpdateFingerprint.method.dismissStreakBanners("Notification controls")
         PetWidgetFingerprint.method.hidePetWidget()
-        PetActionFingerprint.method.hidePetAction()
         PetPageFingerprint.method.filterPetShortcut()
 
         // Swipe alerts away sideways (#577): required where InAppAlertSwipeAnchorsTest holds the
@@ -214,6 +213,18 @@ val notificationControlsPatch = bytecodePatch(
         } catch (problem: Exception) {
             if (packageMetadata.versionName in declaredVersions()) throw problem
             println("[Notification controls] Left out the themed alert card on ${packageMetadata.versionName}: ${problem.message}")
+        }
+
+        // Keep a notification log (#814), held by NotificationLogAnchorsTest.
+        try {
+            keepNotificationLog(
+                PushReceivedFingerprint.method,
+                InAppAlertReceivedFingerprint.method,
+                NotificationPageHandlerFingerprint.method,
+            )
+        } catch (problem: Exception) {
+            if (packageMetadata.versionName in declaredVersions()) throw problem
+            println("[Notification controls] The log only sees posted notifications on ${packageMetadata.versionName}: ${problem.message}")
         }
 
         // Turn off push notifications. TikTok's push setup is one startup task, so a guard at its
